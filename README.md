@@ -1,5 +1,5 @@
 # projekt_informatyka_2026_27
 
 # [Tytuł projektu]
-Autor: [Imię Nazwisko]
+Autor: [Mateusz Hadasz]
 Laboratorium informatyki 2026/27
