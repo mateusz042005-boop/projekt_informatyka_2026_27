@@ -15,6 +15,14 @@ public:
     void render(sf::RenderTarget& target);
     bool isGameOver() const { return m_isGameOver; }
 
+    const Paletka& getPaletka() const { return m_paletka; }
+    const Pilka& getPilka() const { return m_pilka; }
+    const std::vector<Stone>& getBloki() const { return m_bloki; }
+
+    Paletka& getPaletka() {return m_paletka; }
+    Pilka& getPilka() {return m_pilka; }
+    std::vector<Stone>& getBloki() {return m_bloki; }
+
 private:
     static constexpr float WIDTH = 800.f;
     static constexpr float HEIGHT = 600.f;

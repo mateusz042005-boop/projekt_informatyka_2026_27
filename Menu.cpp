@@ -1,5 +1,6 @@
 #include "Menu.h"
 #include <iostream>
+#include <string>
 
 Menu::Menu(float width, float height)
 {
@@ -13,7 +14,7 @@ Menu::Menu(float width, float height)
         }
     }
 
-    sf::Text t(font); // w SFML 3 obiekt Text musi miec konstruktor z par font
+    sf::Text t(font);
 
     // rysowanie elementow menu
     t.setFont(font);
@@ -24,14 +25,20 @@ Menu::Menu(float width, float height)
 
     t.setFont(font);
     t.setFillColor(sf::Color::White);
-    t.setString("Ostatnie wyniki");
+    t.setString("Wczytaj gre");
     t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 2.f));
     menu.push_back(t);
 
     t.setFont(font);
     t.setFillColor(sf::Color::White);
-    t.setString("Wyjscie");
+    t.setString("Ostatnie wyniki");
     t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 3.f));
+    menu.push_back(t);
+
+    t.setFont(font);
+    t.setFillColor(sf::Color::White);
+    t.setString("Wyjscie");
+    t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 4.f));
     menu.push_back(t);
 }
 

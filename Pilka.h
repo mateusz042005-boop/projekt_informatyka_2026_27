@@ -80,6 +80,17 @@ public:
     float getVx() const { return vx; }
     float getVy() const { return vy; }
     float getRadius() const { return radius; }
+
+    sf::Vector2f getPosition() const { return shape.getPosition(); }
+    sf::Vector2f getVelocity() const { return {vx, vy}; }
+    
+    void reset(const sf::Vector2f& pos, const sf::Vector2f& vel) {
+        x = pos.x;
+        y = pos.y;
+        vx = vel.x;
+        vy = vel.y;
+        shape.setPosition(pos);
+    }
 };
 
 #endif

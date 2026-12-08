@@ -49,6 +49,16 @@ public:
     float getY() const { return y; }
     float getSzerokosc() const { return szerokosc; }
     float getWysokosc() const { return wysokosc; }
+
+    sf::Vector2f getPosition() const {
+        return shape.getPosition();
+    }
+    
+    void setPosition(const sf::Vector2f& pos) {
+        x = pos.x;
+        y = pos.y;
+        shape.setPosition(pos);
+    }
 };
 
 #endif

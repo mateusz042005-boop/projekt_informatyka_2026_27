@@ -50,6 +50,10 @@ public:
             target.draw(*this);
         }
     }
+
+    int getHP() const {
+        return m_punktyZycia;
+    }
 };
 
 #endif

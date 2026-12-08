@@ -46,6 +46,8 @@ void Game::update(sf::Time dt) {
 
     if (m_pilka.collidePaddle(m_paletka)) {
         std::cout << "HIT PADDLE\n";
+        //m_pilka.vx += m_pilka.vx * 0.1f;
+        //m_pilka.vy += m_pilka.vy * 0.1f;
         m_odbicia += 1;
     }
 
