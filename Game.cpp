@@ -85,7 +85,7 @@ void Game::update(sf::Time dt, int paddleDir) {
     for (auto& blok : m_bloki) {
         if (!blok.isDestroyed()) {
             if (const auto overlap = blok.getGlobalBounds().findIntersection(ballBounds)) {
-                m_wynik += blok.getHP(); // 1 czerwony, 2 zolty, 3 niebieski
+                m_wynik += blok.getHP();
                 blok.trafienie();
                 aktualizujTekstWyniku();
 
@@ -101,7 +101,7 @@ void Game::update(sf::Time dt, int paddleDir) {
 
     m_bloki.erase(
         std::remove_if(m_bloki.begin(), m_bloki.end(),
-                       [](const Stone& b) { return b.isDestroyed(); }),
+        [](const Stone& b) { return b.isDestroyed(); }),
         m_bloki.end());
 
     if (m_bloki.empty()) {
