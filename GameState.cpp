@@ -1,6 +1,7 @@
 #include "GameState.h"
 #include <fstream>
 #include <iomanip>
+#include<iostream>
 
 GameState::GameState(const Paletka& p, const Pilka& b, const std::vector<Stone>& stones, int currentScore) {
     capture(p, b, stones, currentScore);
@@ -30,6 +31,12 @@ bool GameState::saveToFile(const std::string& filename) const {
 
     file << std::fixed << std::setprecision(2);
 
+    file << std::left << std::setw(14) << ""
+         << std::right << std::setw(8) << "[x]"
+         << std::setw(8) << "[y]"
+         << std::setw(8) << "[Vx]"
+         << std::setw(8) << "[Vy]" << "\n";
+
     file << std::left << std::setw(14) << "PADDLE"
          << std::right << std::setw(8) << paddlePosition.x
          << std::setw(8) << paddlePosition.y << "\n";
@@ -41,10 +48,10 @@ bool GameState::saveToFile(const std::string& filename) const {
          << std::setw(8) << ballVelocity.y << "\n";
 
     file << std::left << std::setw(14) << "SCORE"
-         << std::right << std::setw(8) << score << "\n\n";
+         << std::right << std::setw(8) << score << "\n";
 
     file << std::left << std::setw(14) << "BLOCKS_COUNT"
-         << std::right << std::setw(8) << blocks.size() << "\n";
+         << std::right << std::setw(8) << blocks.size() << "\n\n";
 
     file << std::right << std::setw(8) << "x" << std::setw(8) << "y" << std::setw(6) << "hp\n";
 
@@ -61,6 +68,13 @@ bool GameState::saveToFile(const std::string& filename) const {
 bool GameState::loadFromFile(const std::string& filename) {
     std::ifstream file(filename);
     if (!file) {
+        std::cerr << "Nie mozna otworzyc pliku: " << filename << "\n";
+        return false;
+    }
+
+    std::string c1, c2, c3, c4;
+    if (!(file >> c1 >> c2 >> c3 >> c4)) {
+        std::cerr << "Blad odczytu naglowka [x] [y] [Vx] [Vy]\n";
         return false;
     }
 
@@ -71,33 +85,29 @@ bool GameState::loadFromFile(const std::string& filename) {
     int tempScore = 0;
 
     if (!(file >> label >> tempPaddlePos.x >> tempPaddlePos.y) || label != "PADDLE") {
+        std::cerr << "Blad sekcji PADDLE\n";
         return false;
     }
 
     if (!(file >> label >> tempBallPos.x >> tempBallPos.y >> tempBallVel.x >> tempBallVel.y) || label != "BALL") {
+        std::cerr << "Blad sekcji BALL\n";
         return false;
     }
 
-    if (!(file >> label)) {
+    if (!(file >> label >> tempScore) || label != "SCORE" || tempScore < 0) {
+        std::cerr << "Blad sekcji SCORE\n";
         return false;
-    }
-
-    if (label == "SCORE") {
-        if (!(file >> tempScore) || tempScore < 0) {
-            return false;
-        }
-        if (!(file >> label)) {
-            return false;
-        }
     }
 
     int blocksCount = 0;
-    if (label != "BLOCKS_COUNT" || !(file >> blocksCount) || blocksCount < 0) {
+    if (!(file >> label >> blocksCount) || label != "BLOCKS_COUNT" || blocksCount < 0) {
+        std::cerr << "Blad sekcji BLOCKS_COUNT\n";
         return false;
     }
 
     std::string h1, h2, h3;
     if (!(file >> h1 >> h2 >> h3)) {
+        std::cerr << "Blad odczytu naglowka blokow (x y hp)\n";
         return false;
     }
 
@@ -107,6 +117,7 @@ bool GameState::loadFromFile(const std::string& filename) {
         float x = 0.f, y = 0.f;
         int hp = 0;
         if (!(file >> x >> y >> hp) || hp <= 0) {
+            std::cerr << "Blad odczytu bloku nr " << i << "\n";
             return false;
         }
         tempBlocks.push_back({x, y, hp});
