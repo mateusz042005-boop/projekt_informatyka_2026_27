@@ -273,27 +273,47 @@ void testScoreBoard(TestRunner& tr) {
     const std::string plik = "test_wyniki.txt";
     ScoreBoard sb(800.f, 600.f);
 
-    sb.addScore(10);
-    sb.addScore(50);
-    sb.addScore(30);
-    sb.addScore(-5);
+    sb.addScore(10, "2026-12-10", "12:30");
+    sb.addScore(50, "2026-12-11", "18:45");
+    sb.addScore(30); // automatyczna biezaca data i godzina
+    sb.addScore(-5, "2026-12-12", "09:00"); // ujemny powinien zostac zignorowany
 
     tr.sprawdzRowne(sb.getScores().size(), static_cast<std::size_t>(3), "Liczba zapisanych wynikow");
-    tr.sprawdzRowne(sb.getScores()[0], 50, "Najwyzszy wynik na 1. miejscu");
-    tr.sprawdzRowne(sb.getScores()[2], 10, "Najnizszy wynik na koncu");
+    tr.sprawdzRowne(sb.getScores()[0].points, 50, "Najwyzszy wynik na 1. miejscu");
+    tr.sprawdzRowne(sb.getScores()[0].date, std::string("2026-12-11"), "Data przypisana do wyniku");
+    tr.sprawdzRowne(sb.getScores()[0].time, std::string("18:45"), "Godzina przypisana do wyniku");
+    tr.sprawdzRowne(sb.getScores()[1].points, 30, "Drugi wynik po sortowaniu");
+    tr.sprawdzRowne(sb.getScores()[1].date.size(), static_cast<std::size_t>(10),
+                    "Automatyczna data ma format RRRR-MM-DD (10 znakow)");
+    tr.sprawdzRowne(sb.getScores()[1].time.size(), static_cast<std::size_t>(5),
+                    "Automatyczna godzina ma format GG:MM (5 znakow)");
+    tr.sprawdzRowne(sb.getScores()[2].points, 10, "Najnizszy wynik na koncu");
 
-    tr.sprawdzWarunek(sb.saveToFile(plik), "Zapis wynikow do pliku");
+    tr.sprawdzWarunek(sb.saveToFile(plik), "Zapis wynikow z datami i godzinami do pliku");
 
     ScoreBoard sb2(800.f, 600.f);
-    tr.sprawdzWarunek(sb2.loadFromFile(plik), "Odczyt wynikow z pliku");
+    tr.sprawdzWarunek(sb2.loadFromFile(plik), "Odczyt wynikow z datami i godzinami z pliku");
     tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(3), "Liczba odczytanych wynikow");
-    tr.sprawdzRowne(sb2.getScores()[0], 50, "Odczytany najlepszy wynik == 50");
+    tr.sprawdzRowne(sb2.getScores()[0].points, 50, "Odczytany najlepszy wynik == 50");
+    tr.sprawdzRowne(sb2.getScores()[0].date, std::string("2026-12-11"), "Odczytana data najlepszego wyniku");
+    tr.sprawdzRowne(sb2.getScores()[0].time, std::string("18:45"), "Odczytana godzina najlepszego wyniku");
 
+    // Test limitu 10 wynikow
     for (int i = 1; i <= 15; ++i) {
-        sb2.addScore(i * 10);
+        sb2.addScore(i * 10, "2026-12-13", "20:00");
     }
     tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(10), "Limit maksymalnie 10 wynikow");
-    tr.sprawdzRowne(sb2.getScores()[0], 150, "Najwyzszy wynik po przekroczeniu limitu == 150");
+    tr.sprawdzRowne(sb2.getScores()[0].points, 150, "Najwyzszy wynik po przekroczeniu limitu == 150");
+
+    // Test resetu calej tabeli
+    sb2.clear();
+    tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(0), "clear() czysci tabele w pamieci");
+    tr.sprawdzWarunek(sb2.saveToFile(plik), "Zapis pustej tabeli po resecie");
+
+    ScoreBoard sb3(800.f, 600.f);
+    sb3.addScore(99, "2026-01-01", "10:00");
+    tr.sprawdzWarunek(sb3.loadFromFile(plik), "Odczyt pustego pliku po resecie");
+    tr.sprawdzRowne(sb3.getScores().size(), static_cast<std::size_t>(0), "Po wczytaniu pustego pliku tabela jest pusta");
 
     std::remove(plik.c_str());
 }

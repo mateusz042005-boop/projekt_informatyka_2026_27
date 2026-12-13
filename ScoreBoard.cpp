@@ -1,5 +1,6 @@
 #include "ScoreBoard.h"
 #include <algorithm>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 
@@ -16,9 +17,9 @@ ScoreBoard::ScoreBoard(float width, float height)
         m_titleText->setStyle(sf::Text::Bold);
         m_titleText->setPosition({m_width / 3.f - 30.f, 40.f});
 
-        m_footerText.emplace(m_font, "ESC - powrot do menu", 20);
+        m_footerText.emplace(m_font, "R - reset wynikow   |   ESC - powrot do menu", 20);
         m_footerText->setFillColor(sf::Color(180, 180, 180));
-        m_footerText->setPosition({m_width / 3.f, m_height - 55.f});
+        m_footerText->setPosition({m_width / 4.f - 20.f, m_height - 55.f});
     }
     else
     {
@@ -28,20 +29,57 @@ ScoreBoard::ScoreBoard(float width, float height)
     odswiezTeksty();
 }
 
-void ScoreBoard::addScore(int score)
+std::string ScoreBoard::pobierzAktualnaDate()
+{
+    std::time_t teraz = std::time(nullptr);
+    std::tm* czasLokalny = std::localtime(&teraz);
+    if (czasLokalny == nullptr) {
+        return "0000-00-00";
+    }
+
+    char bufor[11];
+    std::strftime(bufor, sizeof(bufor), "%Y-%m-%d", czasLokalny);
+    return std::string(bufor);
+}
+
+std::string ScoreBoard::pobierzAktualnaGodzine()
+{
+    std::time_t teraz = std::time(nullptr);
+    std::tm* czasLokalny = std::localtime(&teraz);
+    if (czasLokalny == nullptr) {
+        return "00:00";
+    }
+
+    char bufor[6];
+    std::strftime(bufor, sizeof(bufor), "%H:%M", czasLokalny);
+    return std::string(bufor);
+}
+
+void ScoreBoard::addScore(int score, const std::string& date, const std::string& time)
 {
     if (score < 0) {
         return;
     }
 
-    m_scores.push_back(score);
+    std::string dataWpisu = date.empty() ? pobierzAktualnaDate() : date;
+    std::string godzinaWpisu = time.empty() ? pobierzAktualnaGodzine() : time;
+    m_scores.push_back({score, dataWpisu, godzinaWpisu});
+
     std::sort(m_scores.begin(), m_scores.end(),
-              [](int a, int b) { return a > b; });
+              [](const ScoreEntry& a, const ScoreEntry& b) {
+                  return a.points > b.points;
+              });
 
     if (m_scores.size() > MAX_SCORES) {
         m_scores.resize(MAX_SCORES);
     }
 
+    odswiezTeksty();
+}
+
+void ScoreBoard::clear()
+{
+    m_scores.clear();
     odswiezTeksty();
 }
 
@@ -52,13 +90,16 @@ bool ScoreBoard::loadFromFile(const std::string& filename)
         return false;
     }
 
-    std::vector<int> tempScores;
+    std::vector<ScoreEntry> tempScores;
     int value = 0;
+    std::string date;
+    std::string time;
+
     while (file >> value) {
-        if (value < 0) {
+        if (!(file >> date >> time) || value < 0) {
             return false;
         }
-        tempScores.push_back(value);
+        tempScores.push_back({value, date, time});
     }
 
     if (!file.eof()) {
@@ -66,7 +107,9 @@ bool ScoreBoard::loadFromFile(const std::string& filename)
     }
 
     std::sort(tempScores.begin(), tempScores.end(),
-              [](int a, int b) { return a > b; });
+              [](const ScoreEntry& a, const ScoreEntry& b) {
+                  return a.points > b.points;
+              });
 
     if (tempScores.size() > MAX_SCORES) {
         tempScores.resize(MAX_SCORES);
@@ -84,8 +127,8 @@ bool ScoreBoard::saveToFile(const std::string& filename) const
         return false;
     }
 
-    for (int score : m_scores) {
-        file << score << "\n";
+    for (const auto& entry : m_scores) {
+        file << entry.points << " " << entry.date << " " << entry.time << "\n";
     }
 
     return static_cast<bool>(file);
@@ -108,10 +151,12 @@ void ScoreBoard::odswiezTeksty()
 
     m_scoreTexts.reserve(m_scores.size());
     for (std::size_t i = 0; i < m_scores.size(); ++i) {
-        std::string linia = std::to_string(i + 1) + ".  " + std::to_string(m_scores[i]) + " pkt";
+        std::string linia = std::to_string(i + 1) + ".  "
+                          + std::to_string(m_scores[i].points) + " pkt   ("
+                          + m_scores[i].date + " " + m_scores[i].time + ")";
         m_scoreTexts.emplace_back(m_font, linia, 24);
         m_scoreTexts.back().setFillColor(i == 0 ? sf::Color::Yellow : sf::Color::White);
-        m_scoreTexts.back().setPosition({m_width / 3.f + 20.f, 125.f + static_cast<float>(i) * 38.f});
+        m_scoreTexts.back().setPosition({m_width / 4.f, 125.f + static_cast<float>(i) * 38.f});
     }
 }
 

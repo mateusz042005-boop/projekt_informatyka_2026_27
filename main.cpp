@@ -21,7 +21,6 @@ int main()
     Menu menu(winW, winH);
     Game game;
     ScoreBoard scoreBoard(winW, winH);
-    scoreBoard.loadFromFile("wyniki.txt");
     EndScreen endScreen(winW, winH);
 
     AppState currentState = AppState::Menu;
@@ -104,8 +103,20 @@ int main()
                     {
                         currentState = AppState::Menu;
                     }
-                    else if (currentState == AppState::Playing &&
-                             keyPressed->scancode == sf::Keyboard::Scancode::P)
+                    else if (currentState == AppState::Scores &&
+                            keyPressed->scancode == sf::Keyboard::Scancode::R)
+                    {
+                        scoreBoard.clear();
+                        if (scoreBoard.saveToFile("wyniki.txt"))
+                        {
+                            std::cout << "Tabela wynikow zresetowana!" << std::endl;
+                        }
+                        else
+                        {
+                            std::cerr << "Blad podczas resetowania pliku wyniki.txt!" << std::endl;
+                        }
+                    }
+                    else if (currentState == AppState::Playing && keyPressed->scancode == sf::Keyboard::Scancode::P)
                     {
                         snapshot = game.createSnapshot();
                         std::cout << "Zapisano stan gry w pamieci!\n"
@@ -116,8 +127,7 @@ int main()
                                   << snapshot.getBallPosition().y << ")\n"
                                   << " Bloki: " << snapshot.getBlocks().size() << std::endl;
                     }
-                    else if (currentState == AppState::Playing &&
-                             keyPressed->scancode == sf::Keyboard::Scancode::F5)
+                    else if (currentState == AppState::Playing && keyPressed->scancode == sf::Keyboard::Scancode::F5)
                     {
                         if (game.saveGame("zapis.txt"))
                         {
@@ -140,13 +150,11 @@ int main()
         if (currentState == AppState::Playing)
         {
             int paddleDir = 0;
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
             {
                 paddleDir -= 1;
             }
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
-                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
             {
                 paddleDir += 1;
             }
