@@ -138,6 +138,10 @@ int main()
                             std::cerr << "Blad zapisu gry do pliku!" << std::endl;
                         }
                     }
+                    else if (currentState == AppState::Playing && keyPressed->scancode == sf::Keyboard::Scancode::Space)
+                    {
+                        game.togglePause();
+                    }
                 }
             }
         }

@@ -6,13 +6,24 @@ Game::Game()
     : m_paletka(PADDLE_START_X, PADDLE_START_Y, 100.f, 20.f, PADDLE_SPEED),
       m_pilka(BALL_START_X, BALL_START_Y, BALL_START_VX, BALL_START_VY, 8.f)
 {
-    if (m_font.openFromFile("arial.ttf") ||
-        m_font.openFromFile("C:/Windows/Fonts/arial.ttf"))
+    m_pauseOverlay.setSize({WIDTH, HEIGHT});
+    m_pauseOverlay.setFillColor(sf::Color(0, 0, 0, 150));
+
+    if (m_font.openFromFile("arial.ttf") || m_font.openFromFile("C:/Windows/Fonts/arial.ttf"))
     {
         m_scoreText.emplace(m_font, "Wynik: 0", 24);
         m_scoreText->setFillColor(sf::Color::White);
         m_scoreText->setStyle(sf::Text::Bold);
         m_scoreText->setPosition({15.f, 10.f});
+
+        m_pauseTitleText.emplace(m_font, "PAUZA", 48);
+        m_pauseTitleText->setFillColor(sf::Color::Yellow);
+        m_pauseTitleText->setStyle(sf::Text::Bold);
+        wycentrujTekst(*m_pauseTitleText, HEIGHT * 0.42f);
+
+        m_pauseHintText.emplace(m_font, "SPACJA - wznow  |  F5 - zapisz  |  ESC - menu", 20);
+        m_pauseHintText->setFillColor(sf::Color::White);
+        wycentrujTekst(*m_pauseHintText, HEIGHT * 0.54f);
     }
     else
     {
@@ -53,12 +64,13 @@ void Game::reset() {
     m_odbicia = 0;
     m_isGameOver = false;
     m_isVictory = false;
+    m_isPaused = false;
     initBlocks();
     aktualizujTekstWyniku();
 }
 
 void Game::update(sf::Time dt, int paddleDir) {
-    if (m_isGameOver || m_isVictory) {
+    if (m_isGameOver || m_isVictory || m_isPaused) {
         return;
     }
 
@@ -114,6 +126,27 @@ void Game::update(sf::Time dt, int paddleDir) {
     }
 }
 
+void Game::wycentrujTekst(sf::Text& text, float y) const {
+    sf::FloatRect bounds = text.getLocalBounds();
+    text.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
+    text.setPosition({WIDTH / 2.f, y});
+}
+
+void Game::togglePause() {
+    if (m_isGameOver || m_isVictory) {
+        return;
+    }
+    m_isPaused = !m_isPaused;
+}
+
+void Game::setPaused(bool paused) {
+    if (m_isGameOver || m_isVictory) {
+        m_isPaused = false;
+        return;
+    }
+    m_isPaused = paused;
+}
+
 void Game::render(sf::RenderTarget& target) const {
     if (m_scoreText) {
         target.draw(*m_scoreText);
@@ -122,6 +155,16 @@ void Game::render(sf::RenderTarget& target) const {
     m_pilka.draw(target);
     for (const auto& blok : m_bloki) {
         blok.draw(target);
+    }
+
+    if (m_isPaused) {
+        target.draw(m_pauseOverlay);
+        if (m_pauseTitleText) {
+            target.draw(*m_pauseTitleText);
+        }
+        if (m_pauseHintText) {
+            target.draw(*m_pauseHintText);
+        }
     }
 }
 
@@ -136,6 +179,7 @@ void Game::applySnapshot(const GameState& state) {
     m_odbicia = 0;
     m_isGameOver = false;
     m_isVictory = m_bloki.empty();
+    m_isPaused = false;
     aktualizujTekstWyniku();
 }
 

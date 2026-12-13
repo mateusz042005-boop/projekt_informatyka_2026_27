@@ -251,6 +251,26 @@ void testGame(TestRunner& tr) {
     tr.sprawdzWarunek(!g.isGameOver() && !g.isVictory(), "reset() zeruje flagi konca gry");
     tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(42), "reset() odbudowuje 42 bloki");
     tr.sprawdzRowne(g.getOdbicia(), 0, "reset() zeruje licznik odbic");
+
+    // Pauza zamraza ruch paletki i pilki
+    tr.sprawdzWarunek(!g.isPaused(), "Gra nie jest zapauzowana po resecie");
+    g.togglePause();
+    tr.sprawdzWarunek(g.isPaused(), "togglePause() wlacza pauze");
+
+    g.update(sf::seconds(0.05f), 1);
+    tr.sprawdzBlisko(g.getPaletka().getX(), 400.f, 0.01f, "Paletka nie rusza sie podczas pauzy");
+    tr.sprawdzBlisko(g.getPilka().getX(), 400.f, 0.01f, "Pilka nie rusza sie w osi X podczas pauzy");
+    tr.sprawdzBlisko(g.getPilka().getY(), 350.f, 0.01f, "Pilka nie rusza sie w osi Y podczas pauzy");
+
+    g.togglePause();
+    tr.sprawdzWarunek(!g.isPaused(), "Ponowne togglePause() wznawia gre");
+
+    g.update(sf::seconds(0.05f), 1);
+    tr.sprawdzBlisko(g.getPaletka().getX(), 424.f, 0.01f, "Po wznowieniu paletka ponownie reaguje na ruch");
+
+    g.setPaused(true);
+    g.reset();
+    tr.sprawdzWarunek(!g.isPaused(), "reset() wylacza aktywna pauze");
 }
 
 void testMenu(TestRunner& tr) {
@@ -350,18 +370,22 @@ int main(int argc, char* argv[]) {
         testGameState(tr);
         testGame(tr);
         testMenu(tr);
+        testScoreBoard(tr);
+        testEndScreen(tr);
     } else {
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
-            if (arg == "paletka")        testPaletka(tr);
-            else if (arg == "pilka")     testPilka(tr);
-            else if (arg == "stone")     testStone(tr);
-            else if (arg == "gamestate") testGameState(tr);
-            else if (arg == "game")      testGame(tr);
-            else if (arg == "menu")      testMenu(tr);
+            if (arg == "paletka")           testPaletka(tr);
+            else if (arg == "pilka")        testPilka(tr);
+            else if (arg == "stone")        testStone(tr);
+            else if (arg == "gamestate")    testGameState(tr);
+            else if (arg == "game")         testGame(tr);
+            else if (arg == "menu")         testMenu(tr);
+            else if (arg == "scoreboard")   testScoreBoard(tr);
+            else if (arg == "endscreen")    testEndScreen(tr);
             else {
                 std::cerr << "Nieznany zestaw testow: " << arg
-                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu)\n";
+                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu, scoreboard, endscreen)\n";
                 return 1;
             }
         }
