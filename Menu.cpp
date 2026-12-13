@@ -1,86 +1,77 @@
 #include "Menu.h"
+#include <array>
 #include <iostream>
 #include <string>
 
 Menu::Menu(float width, float height)
 {
-    // laduj czcionke
-    if (!font.openFromFile("arial.ttf"))
+    if (!m_font.openFromFile("arial.ttf"))
     {
-        if (!font.openFromFile("C:/Windows/Fonts/arial.ttf"))
+        if (!m_font.openFromFile("C:/Windows/Fonts/arial.ttf"))
         {
             std::cerr << "Blad ladowania czcionki arial.ttf!" << std::endl;
             return;
         }
     }
 
-    sf::Text t(font);
+    const std::array<std::string, 4> opcje = {
+        "Nowa gra",
+        "Wczytaj gre",
+        "Najlepsze wyniki",
+        "Wyjscie"
+    };
 
-    // rysowanie elementow menu
-    t.setFont(font);
-    t.setFillColor(sf::Color::Cyan);
-    t.setString("Nowa gra");
-    t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 1.f));
-    menu.push_back(t);
+    m_items.reserve(opcje.size());
+    const float stepY = height / static_cast<float>(opcje.size() + 1);
 
-    t.setFont(font);
-    t.setFillColor(sf::Color::White);
-    t.setString("Wczytaj gre");
-    t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 2.f));
-    menu.push_back(t);
+    for (std::size_t i = 0; i < opcje.size(); ++i)
+    {
+        m_items.emplace_back(m_font, opcje[i]);
+        m_items.back().setPosition({width / 3.f, stepY * static_cast<float>(i + 1)});
+    }
 
-    t.setFont(font);
-    t.setFillColor(sf::Color::White);
-    t.setString("Ostatnie wyniki");
-    t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 3.f));
-    menu.push_back(t);
-
-    t.setFont(font);
-    t.setFillColor(sf::Color::White);
-    t.setString("Wyjscie");
-    t.setPosition(sf::Vector2f(width / 3.f, height / (MAX_LICZBA_POZIOMOW + 1) * 4.f));
-    menu.push_back(t);
+    aktualizujWyglad();
 }
 
-// rysowanie menu w biezacym oknie
-void Menu::draw(sf::RenderWindow& window)
+void Menu::aktualizujWyglad()
 {
-    if (menu.empty()) return;
-
-    for (int i = 0; i < MAX_LICZBA_POZIOMOW; i++)
+    for (std::size_t i = 0; i < m_items.size(); ++i)
     {
-        window.draw(menu[i]);
+        if (static_cast<int>(i) == m_selectedItem)
+        {
+            m_items[i].setFillColor(sf::Color::Cyan);
+            m_items[i].setStyle(sf::Text::Bold);
+        }
+        else
+        {
+            m_items[i].setFillColor(sf::Color::White);
+            m_items[i].setStyle(sf::Text::Regular);
+        }
+    }
+}
+
+void Menu::draw(sf::RenderTarget& target) const
+{
+    for (const auto& item : m_items)
+    {
+        target.draw(item);
     }
 }
 
 void Menu::przesunG()
 {
-    if (menu.empty()) return;
+    if (m_items.empty()) return;
 
-    if (selectedItem >= 0 && selectedItem < MAX_LICZBA_POZIOMOW)
-    {
-        menu[selectedItem].setFillColor(sf::Color::White);
-        menu[selectedItem].setStyle(sf::Text::Regular);
-        selectedItem--;
-        if (selectedItem < 0)
-            selectedItem = MAX_LICZBA_POZIOMOW - 1;
-        menu[selectedItem].setFillColor(sf::Color::Cyan);
-        menu[selectedItem].setStyle(sf::Text::Bold);
-    }
+    const int count = static_cast<int>(m_items.size());
+    m_selectedItem = (m_selectedItem - 1 + count) % count;
+    aktualizujWyglad();
 }
 
 void Menu::przesunD()
 {
-    if (menu.empty()) return;
+    if (m_items.empty()) return;
 
-    if (selectedItem >= 0 && selectedItem < MAX_LICZBA_POZIOMOW)
-    {
-        menu[selectedItem].setFillColor(sf::Color::White);
-        menu[selectedItem].setStyle(sf::Text::Regular);
-        selectedItem++;
-        if (selectedItem >= MAX_LICZBA_POZIOMOW)
-            selectedItem = 0;
-        menu[selectedItem].setFillColor(sf::Color::Cyan);
-        menu[selectedItem].setStyle(sf::Text::Bold);
-    }
+    const int count = static_cast<int>(m_items.size());
+    m_selectedItem = (m_selectedItem + 1) % count;
+    aktualizujWyglad();
 }

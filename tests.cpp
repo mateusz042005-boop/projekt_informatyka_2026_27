@@ -1,0 +1,351 @@
+#include <SFML/System/Time.hpp>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "Game.h"
+#include "GameState.h"
+#include "Menu.h"
+#include "Paletka.h"
+#include "Pilka.h"
+#include "Stone.h"
+#include "ScoreBoard.h"
+#include "EndScreen.h"
+
+class TestRunner {
+private:
+    int m_zdane = 0;
+    int m_niezdane = 0;
+
+public:
+    void sprawdzWarunek(bool warunek, const std::string& opis) {
+        if (warunek) {
+            m_zdane++;
+        } else {
+            m_niezdane++;
+            std::cerr << "  [BLAD] " << opis << "\n";
+        }
+    }
+
+    template <typename T>
+    void sprawdzRowne(const T& aktualne, const T& oczekiwane, const std::string& opis) {
+        if (aktualne == oczekiwane) {
+            m_zdane++;
+        } else {
+            m_niezdane++;
+            std::cerr << "  [BLAD] " << opis
+                      << " (otrzymano: " << aktualne
+                      << ", oczekiwano: " << oczekiwane << ")\n";
+        }
+    }
+
+    void sprawdzBlisko(float aktualne, float oczekiwane, float eps, const std::string& opis) {
+        if (std::fabs(aktualne - oczekiwane) <= eps) {
+            m_zdane++;
+        } else {
+            m_niezdane++;
+            std::cerr << "  [BLAD] " << opis
+                      << " (otrzymano: " << aktualne
+                      << ", oczekiwano: " << oczekiwane << ")\n";
+        }
+    }
+
+    int podsumowanie() const {
+        std::cout << "\n=== PODSUMOWANIE TESTOW ===\n"
+                  << "Zdane:    " << m_zdane << "\n"
+                  << "Niezdane: " << m_niezdane << "\n";
+        return (m_niezdane == 0) ? 0 : 1;
+    }
+};
+
+void testPaletka(TestRunner& tr) {
+    std::cout << "[Testy: Paletka]\n";
+    Paletka p(400.f, 550.f, 100.f, 20.f, 480.f);
+
+    tr.sprawdzBlisko(p.getX(), 400.f, 0.01f, "Pozycja poczatkowa X");
+    tr.sprawdzBlisko(p.getY(), 550.f, 0.01f, "Pozycja poczatkowa Y");
+
+    p.moveLeft(0.5f); // -240 px
+    tr.sprawdzBlisko(p.getX(), 160.f, 0.01f, "Ruch w lewo z dt");
+
+    p.moveRight(0.25f); // +120 px
+    tr.sprawdzBlisko(p.getX(), 280.f, 0.01f, "Ruch w prawo z dt");
+
+    p.setPosition({-50.f, 550.f});
+    p.clampToBounds(800.f);
+    tr.sprawdzBlisko(p.getX(), 50.f, 0.01f, "Ograniczenie przy lewej krawedzi");
+
+    p.setPosition({900.f, 550.f});
+    p.clampToBounds(800.f);
+    tr.sprawdzBlisko(p.getX(), 750.f, 0.01f, "Ograniczenie przy prawej krawedzi");
+}
+
+void testPilka(TestRunner& tr) {
+    std::cout << "[Testy: Pilka]\n";
+    Pilka b(400.f, 300.f, 200.f, -100.f, 8.f);
+
+    b.move(0.5f);
+    tr.sprawdzBlisko(b.getX(), 500.f, 0.01f, "Przesuniecie X z dt");
+    tr.sprawdzBlisko(b.getY(), 250.f, 0.01f, "Przesuniecie Y z dt");
+
+    b.bounceX();
+    b.bounceY();
+    tr.sprawdzBlisko(b.getVx(), -200.f, 0.01f, "Odbicie bounceX");
+    tr.sprawdzBlisko(b.getVy(), 100.f, 0.01f, "Odbicie bounceY");
+
+    // Kolizje ze scianami
+    b.reset({2.f, 300.f}, {-200.f, 100.f});
+    b.collideWalls(800.f, 600.f);
+    tr.sprawdzBlisko(b.getX(), 8.f, 0.01f, "Korekta pozycji przy lewej scianie");
+    tr.sprawdzWarunek(b.getVx() > 0.f, "Odbicie od lewej sciany (vx > 0)");
+
+    b.reset({798.f, 300.f}, {200.f, 100.f});
+    b.collideWalls(800.f, 600.f);
+    tr.sprawdzBlisko(b.getX(), 792.f, 0.01f, "Korekta pozycji przy prawej scianie");
+    tr.sprawdzWarunek(b.getVx() < 0.f, "Odbicie od prawej sciany (vx < 0)");
+
+    b.reset({400.f, 3.f}, {200.f, -100.f});
+    b.collideWalls(800.f, 600.f);
+    tr.sprawdzBlisko(b.getY(), 8.f, 0.01f, "Korekta pozycji przy suficie");
+    tr.sprawdzWarunek(b.getVy() > 0.f, "Odbicie od sufitu (vy > 0)");
+
+    // Kolizja z paletka (trafienie i pudlo)
+    Paletka p(400.f, 550.f, 100.f, 20.f, 480.f);
+    b.reset({400.f, 535.f}, {100.f, 200.f});
+    tr.sprawdzWarunek(b.collidePaddle(p), "Wykrycie trafienia w paletke");
+    tr.sprawdzWarunek(b.getVy() < 0.f, "Odbicie pilki w gore od paletki");
+    tr.sprawdzBlisko(b.getY(), 532.f, 0.01f, "Ustawienie pilki nad paletka");
+
+    b.reset({200.f, 535.f}, {100.f, 200.f});
+    tr.sprawdzWarunek(!b.collidePaddle(p), "Brak falszywej kolizji obok paletki");
+    tr.sprawdzBlisko(b.getVy(), 200.f, 0.01f, "Brak zmiany predkosci przy pudle");
+}
+
+void testStone(TestRunner& tr) {
+    std::cout << "[Testy: Stone]\n";
+    Stone s({100.f, 50.f}, {80.f, 25.f}, 2);
+
+    tr.sprawdzRowne(s.getHP(), 2, "Poczatkowe HP bloku");
+    tr.sprawdzWarunek(!s.isDestroyed(), "Blok niezniszczony na starcie");
+
+    s.trafienie();
+    tr.sprawdzRowne(s.getHP(), 1, "HP po 1. trafieniu");
+    tr.sprawdzWarunek(!s.isDestroyed(), "Blok zyje po 1. trafieniu");
+
+    s.trafienie();
+    tr.sprawdzRowne(s.getHP(), 0, "HP po 2. trafieniu");
+    tr.sprawdzWarunek(s.isDestroyed(), "Blok zniszczony przy HP == 0");
+
+    s.trafienie();
+    tr.sprawdzRowne(s.getHP(), 0, "HP nie spada ponizej 0 po kolejnych trafieniach");
+
+    Stone martwy({0.f, 0.f}, {50.f, 20.f}, 0);
+    tr.sprawdzWarunek(martwy.isDestroyed(), "Blok utworzony z L=0 jest od razu zniszczony");
+}
+
+void testGameState(TestRunner& tr) {
+    std::cout << "[Testy: GameState]\n";
+    const std::string plikTestowy = "test_zapis.txt";
+    const std::string plikUszkodzony = "test_uszkodzony.txt";
+
+    Paletka p(320.5f, 550.f, 100.f, 20.f, 480.f);
+    Pilka b(410.25f, 290.75f, -240.f, -180.f, 8.f);
+
+    std::vector<Stone> bloki;
+    bloki.emplace_back(sf::Vector2f(10.f, 50.f), sf::Vector2f(100.f, 25.f), 3);
+    bloki.emplace_back(sf::Vector2f(120.f, 50.f), sf::Vector2f(100.f, 25.f), 1);
+    bloki.back().trafienie(); // zniszczony - nie powinien zostac zapisany
+
+    GameState zapis(p, b, bloki);
+    tr.sprawdzRowne(zapis.getBlocks().size(), static_cast<std::size_t>(1),
+                    "capture() pomija zniszczone bloki");
+    tr.sprawdzWarunek(zapis.saveToFile(plikTestowy), "Zapis stanu do pliku");
+
+    GameState odczyt;
+    tr.sprawdzWarunek(odczyt.loadFromFile(plikTestowy), "Odczyt stanu z pliku");
+    tr.sprawdzBlisko(odczyt.getPaddlePosition().x, 320.5f, 0.01f, "Odczytana pozycja paletki X");
+    tr.sprawdzBlisko(odczyt.getBallPosition().x, 410.25f, 0.01f, "Odczytana pozycja pilki X");
+    tr.sprawdzBlisko(odczyt.getBallVelocity().x, -240.f, 0.01f, "Odczytana predkosc pilki Vx");
+    tr.sprawdzRowne(odczyt.getBlocks().size(), static_cast<std::size_t>(1), "Odczytana liczba blokow");
+
+    // Test zastosowania stanu (apply)
+    Paletka p2(0.f, 0.f, 100.f, 20.f, 480.f);
+    Pilka b2(0.f, 0.f, 0.f, 0.f, 8.f);
+    std::vector<Stone> bloki2;
+    odczyt.apply(p2, b2, bloki2, {100.f, 25.f});
+    tr.sprawdzBlisko(p2.getX(), 320.5f, 0.01f, "apply() ustawia paletke");
+    tr.sprawdzBlisko(b2.getVy(), -180.f, 0.01f, "apply() ustawia predkosc pilki");
+    tr.sprawdzRowne(bloki2.size(), static_cast<std::size_t>(1), "apply() odtwarza bloki");
+
+    // Test negatywny: uszkodzony plik nie niszczy poprawnego stanu obiektu
+    {
+        std::ofstream bad(plikUszkodzony);
+        bad << "PADDLE 100 200\nUSZKODZONY_FORMAT\n";
+    }
+    tr.sprawdzWarunek(!odczyt.loadFromFile(plikUszkodzony), "Odrzucenie uszkodzonego pliku");
+    tr.sprawdzBlisko(odczyt.getPaddlePosition().x, 320.5f, 0.01f,
+                     "Zachowanie poprzedniego stanu po nieudanym odczycie");
+    tr.sprawdzWarunek(!odczyt.loadFromFile("plik_ktory_nie_istnieje_123.txt"),
+                      "Odrzucenie nieistniejacego pliku");
+
+    std::remove(plikTestowy.c_str());
+    std::remove(plikUszkodzony.c_str());
+}
+
+void testGame(TestRunner& tr) {
+    std::cout << "[Testy: Game]\n";
+    Game g;
+
+    tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(42), "Poczatkowa liczba blokow (6x7)");
+    tr.sprawdzWarunek(!g.isGameOver(), "Gra nie jest przegrana na starcie");
+    tr.sprawdzWarunek(!g.isVictory(), "Gra nie jest wygrana na starcie");
+
+    // Sterowanie paletka bez klawiatury i okna
+    g.update(sf::seconds(0.05f), -1);
+    tr.sprawdzBlisko(g.getPaletka().getX(), 376.f, 0.01f, "Game::update() przesuwa paletke w lewo");
+
+    g.update(sf::seconds(0.05f), 1);
+    tr.sprawdzBlisko(g.getPaletka().getX(), 400.f, 0.01f, "Game::update() przesuwa paletke w prawo");
+
+    // Scenariusz zbicia ostatniego bloku i wygranej
+    Paletka p(400.f, 550.f, 100.f, 20.f, 480.f);
+    Pilka bHit(150.f, 132.f, 0.f, -200.f, 8.f);
+    std::vector<Stone> jedenBlok;
+    jedenBlok.emplace_back(sf::Vector2f(100.f, 100.f), sf::Vector2f(131.67f, 25.f), 1);
+
+    g.applySnapshot(GameState(p, bHit, jedenBlok));
+    g.update(sf::seconds(0.05f), 0);
+    tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(0), "Zniszczony blok znika z wektora");
+    tr.sprawdzWarunek(g.getPilka().getVy() > 0.f, "Pilka odbija sie po trafieniu bloku");
+    tr.sprawdzWarunek(g.isVictory(), "Wykrycie wygranej po zbiciu wszystkich blokow");
+
+    // Scenariusz przegranej (pilka spada ponizej dolnej krawedzi)
+    Pilka bMiss(400.f, 605.f, 0.f, 200.f, 8.f);
+    g.applySnapshot(GameState(p, bMiss, jedenBlok));
+    g.update(sf::seconds(0.05f), 0);
+    tr.sprawdzWarunek(g.isGameOver(), "Wykrycie przegranej po wypadnieciu pilki");
+
+    // Punktacja: niebieski (+3) -> zolty (+2) -> czerwony (+1) = 6 pkt
+    std::vector<Stone> niebieskiBlok;
+    niebieskiBlok.emplace_back(sf::Vector2f(100.f, 100.f), sf::Vector2f(131.67f, 25.f), 3);
+
+    g.applySnapshot(GameState(p, bHit, niebieskiBlok, 0));
+    g.update(sf::seconds(0.05f), 0); // trafienie niebieskiego (HP 3 -> 2)
+    tr.sprawdzRowne(g.getWynik(), 3, "Trafienie niebieskiego bloku daje +3 pkt");
+
+    // Ponowne trafienie tego samego bloku (teraz zoltego, HP 2 -> 1)
+    g.applySnapshot(GameState(p, bHit, g.getBloki(), g.getWynik()));
+    g.update(sf::seconds(0.05f), 0);
+    tr.sprawdzRowne(g.getWynik(), 5, "Trafienie zoltego bloku daje +2 pkt (razem 5)");
+
+    // Ponowne trafienie (teraz czerwonego, HP 1 -> 0)
+    g.applySnapshot(GameState(p, bHit, g.getBloki(), g.getWynik()));
+    g.update(sf::seconds(0.05f), 0);
+    tr.sprawdzRowne(g.getWynik(), 6, "Trafienie czerwonego bloku daje +1 pkt (razem 6)");
+
+    // Reset rozgrywki
+    g.reset();
+    tr.sprawdzWarunek(!g.isGameOver() && !g.isVictory(), "reset() zeruje flagi konca gry");
+    tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(42), "reset() odbudowuje 42 bloki");
+    tr.sprawdzRowne(g.getOdbicia(), 0, "reset() zeruje licznik odbic");
+}
+
+void testMenu(TestRunner& tr) {
+    std::cout << "[Testy: Menu]\n";
+    Menu m(800.f, 600.f);
+
+    tr.sprawdzRowne(m.getSelectedItem(), 0, "Domyslnie zaznaczona opcja 0");
+    m.przesunD();
+    tr.sprawdzRowne(m.getSelectedItem(), 1, "przesunD() przechodzi z 0 na 1");
+    m.przesunG();
+    tr.sprawdzRowne(m.getSelectedItem(), 0, "przesunG() wraca z 1 na 0");
+    m.przesunG();
+    tr.sprawdzRowne(m.getSelectedItem(), 3, "przesunG() zawija z 0 na ostatnia opcje (3)");
+    m.przesunD();
+    tr.sprawdzRowne(m.getSelectedItem(), 0, "przesunD() zawija z 3 z powrotem na 0");
+}
+
+void testScoreBoard(TestRunner& tr) {
+    std::cout << "[Testy: ScoreBoard]\n";
+    const std::string plik = "test_wyniki.txt";
+    ScoreBoard sb(800.f, 600.f);
+
+    sb.addScore(10);
+    sb.addScore(50);
+    sb.addScore(30);
+    sb.addScore(-5);
+
+    tr.sprawdzRowne(sb.getScores().size(), static_cast<std::size_t>(3), "Liczba zapisanych wynikow");
+    tr.sprawdzRowne(sb.getScores()[0], 50, "Najwyzszy wynik na 1. miejscu");
+    tr.sprawdzRowne(sb.getScores()[2], 10, "Najnizszy wynik na koncu");
+
+    tr.sprawdzWarunek(sb.saveToFile(plik), "Zapis wynikow do pliku");
+
+    ScoreBoard sb2(800.f, 600.f);
+    tr.sprawdzWarunek(sb2.loadFromFile(plik), "Odczyt wynikow z pliku");
+    tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(3), "Liczba odczytanych wynikow");
+    tr.sprawdzRowne(sb2.getScores()[0], 50, "Odczytany najlepszy wynik == 50");
+
+    for (int i = 1; i <= 15; ++i) {
+        sb2.addScore(i * 10);
+    }
+    tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(10), "Limit maksymalnie 10 wynikow");
+    tr.sprawdzRowne(sb2.getScores()[0], 150, "Najwyzszy wynik po przekroczeniu limitu == 150");
+
+    std::remove(plik.c_str());
+}
+
+void testEndScreen(TestRunner& tr) {
+    std::cout << "[Testy: EndScreen]\n";
+    EndScreen es(800.f, 600.f, 2.0f);
+
+    es.show(true, 42);
+    tr.sprawdzWarunek(es.isVictory(), "show(true) ustawia stan wygranej");
+    tr.sprawdzWarunek(!es.isFinished(), "Ekran aktywny zaraz po show()");
+
+    es.update(sf::seconds(1.0f));
+    tr.sprawdzWarunek(!es.isFinished(), "Ekran nadal aktywny po 1.0s (< 2.0s)");
+
+    es.update(sf::seconds(1.1f));
+    tr.sprawdzWarunek(es.isFinished(), "Ekran konczy sie automatycznie po uplywie czasu");
+
+    es.show(false, 10);
+    tr.sprawdzWarunek(!es.isVictory(), "show(false) ustawia stan przegranej");
+    tr.sprawdzWarunek(!es.isFinished(), "show() resetuje flage zakonczenia");
+
+    es.skip();
+    tr.sprawdzWarunek(es.isFinished(), "skip() natychmiast konczy wyswietlanie ekranu");
+}
+
+int main(int argc, char* argv[]) {
+    TestRunner tr;
+
+    if (argc == 1) {
+        testPaletka(tr);
+        testPilka(tr);
+        testStone(tr);
+        testGameState(tr);
+        testGame(tr);
+        testMenu(tr);
+    } else {
+        for (int i = 1; i < argc; ++i) {
+            std::string arg = argv[i];
+            if (arg == "paletka")        testPaletka(tr);
+            else if (arg == "pilka")     testPilka(tr);
+            else if (arg == "stone")     testStone(tr);
+            else if (arg == "gamestate") testGameState(tr);
+            else if (arg == "game")      testGame(tr);
+            else if (arg == "menu")      testMenu(tr);
+            else {
+                std::cerr << "Nieznany zestaw testow: " << arg
+                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu)\n";
+                return 1;
+            }
+        }
+    }
+
+    return tr.podsumowanie();
+}

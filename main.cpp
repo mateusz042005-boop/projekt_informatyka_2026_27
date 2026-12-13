@@ -4,32 +4,27 @@
 #include "Menu.h"
 #include "Game.h"
 #include "GameState.h"
+#include "ScoreBoard.h"
+#include "EndScreen.h"
 
-enum class AppState { Menu, Playing, Scores, Exiting };
-
-void myDelay(int opoznienie)
-{
-    sf::Clock zegar;
-    sf::Time czas;
-    while (1)
-    {
-        czas = zegar.getElapsedTime();
-        if (czas.asMilliseconds() > opoznienie)
-        {
-            zegar.restart();
-            break;
-        }
-    }
-}
+enum class AppState { Menu, Playing, GameEnd, Scores, Exiting };
 
 int main()
 {
     sf::RenderWindow window(sf::VideoMode({800, 600}), "Arkanoid");
     window.setFramerateLimit(60);
-    Menu menu(window.getSize().x, window.getSize().y);
-    Game game;
-    AppState currentState = AppState::Menu;
+    window.setKeyRepeatEnabled(false);
 
+    const float winW = static_cast<float>(window.getSize().x);
+    const float winH = static_cast<float>(window.getSize().y);
+
+    Menu menu(winW, winH);
+    Game game;
+    ScoreBoard scoreBoard(winW, winH);
+    scoreBoard.loadFromFile("wyniki.txt");
+    EndScreen endScreen(winW, winH);
+
+    AppState currentState = AppState::Menu;
     GameState snapshot;
 
     sf::Clock deltaClock;
@@ -49,44 +44,58 @@ int main()
             {
                 if (currentState == AppState::Menu)
                 {
-                    if (keyPressed->scancode == sf::Keyboard::Scancode::Up)
+                    if (keyPressed->scancode == sf::Keyboard::Scancode::Up || keyPressed->scancode == sf::Keyboard::Scancode::W)
                     {
-                        myDelay(250);
                         menu.przesunG();
                     }
-                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Down)
+                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Down || keyPressed->scancode == sf::Keyboard::Scancode::S)
                     {
-                        myDelay(250);
                         menu.przesunD();
                     }
-                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Enter && menu.getSelectedItem() == 0)
+                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Enter)
                     {
-                        currentState = AppState::Playing;
-                    }
-                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Enter && menu.getSelectedItem() == 1)
-                    {
-                        GameState loadedState;
-                        if (loadedState.loadFromFile("zapis.txt"))
+                        int wybor = menu.getSelectedItem();
+                        if (wybor == 0)
                         {
-                            const sf::Vector2f blockSize((800.f - 5.f * 2.f) / 6.f, 25.f);
-                            loadedState.apply(game.getPaletka(), game.getPilka(), game.getBloki(), blockSize);
+                            game.reset();
                             currentState = AppState::Playing;
-                            std::cout << "Gra wczytana!" << std::endl;
                         }
-                        else
+                        else if (wybor == 1)
                         {
-                            std::cerr << "Blad: nie udalo sie wczytac pliku zapis.txt!" << std::endl;
+                            if (game.loadGame("zapis.txt"))
+                            {
+                                currentState = AppState::Playing;
+                                std::cout << "Gra wczytana!" << std::endl;
+                            }
+                            else
+                            {
+                                std::cerr << "Blad: nie udalo sie wczytac pliku zapis.txt!" << std::endl;
+                            }
+                        }
+                        else if (wybor == 2)
+                        {
+                            scoreBoard.loadFromFile("wyniki.txt");
+                            currentState = AppState::Scores;
+                        }
+                        else if (wybor == 3)
+                        {
+                            currentState = AppState::Exiting;
                         }
                     }
-                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Enter && menu.getSelectedItem() == 2)
+                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Escape)
                     {
-                        std::cout << "Najlepsze wyniki..." << std::endl;
-                        currentState = AppState::Scores;
-                    }
-                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Enter && menu.getSelectedItem() == 3)
-                    {
-                        std::cout << "Koniec gry..." << std::endl;
                         currentState = AppState::Exiting;
+                    }
+                }
+                else if (currentState == AppState::GameEnd)
+                {
+                    if (keyPressed->scancode == sf::Keyboard::Scancode::Enter)
+                    {
+                        endScreen.skip();
+                    }
+                    else if (keyPressed->scancode == sf::Keyboard::Scancode::Escape)
+                    {
+                        currentState = AppState::Menu;
                     }
                 }
                 else if (currentState == AppState::Playing || currentState == AppState::Scores)
@@ -95,19 +104,22 @@ int main()
                     {
                         currentState = AppState::Menu;
                     }
-                    else if (currentState == AppState::Playing && keyPressed->scancode == sf::Keyboard::Scancode::P)
+                    else if (currentState == AppState::Playing &&
+                             keyPressed->scancode == sf::Keyboard::Scancode::P)
                     {
-                        snapshot.capture(game.getPaletka(), game.getPilka(), game.getBloki());
+                        snapshot = game.createSnapshot();
                         std::cout << "Zapisano stan gry w pamieci!\n"
-                                  << " Paletka: (" << snapshot.getPaddlePosition().x << ", " << snapshot.getPaddlePosition().y << ")\n"
-                                  << " Pilka: (" << snapshot.getBallPosition().x << ", " << snapshot.getBallPosition().y << ")\n"
+                                  << " Wynik: " << snapshot.getScore() << "\n"
+                                  << " Paletka: (" << snapshot.getPaddlePosition().x << ", "
+                                  << snapshot.getPaddlePosition().y << ")\n"
+                                  << " Pilka: (" << snapshot.getBallPosition().x << ", "
+                                  << snapshot.getBallPosition().y << ")\n"
                                   << " Bloki: " << snapshot.getBlocks().size() << std::endl;
                     }
-                    else if (currentState == AppState::Playing && keyPressed->scancode == sf::Keyboard::Scancode::F5)
+                    else if (currentState == AppState::Playing &&
+                             keyPressed->scancode == sf::Keyboard::Scancode::F5)
                     {
-                        GameState state;
-                        state.capture(game.getPaletka(), game.getPilka(), game.getBloki());
-                        if (state.saveToFile("zapis.txt"))
+                        if (game.saveGame("zapis.txt"))
                         {
                             std::cout << "Gra zapisana!" << std::endl;
                         }
@@ -122,16 +134,44 @@ int main()
 
         if (currentState == AppState::Exiting)
         {
-            myDelay(250);
             window.close();
         }
 
         if (currentState == AppState::Playing)
         {
-            game.update(dt);
-            if (game.isGameOver())
+            int paddleDir = 0;
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
+                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
             {
-                currentState = AppState::Exiting;
+                paddleDir -= 1;
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
+                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+            {
+                paddleDir += 1;
+            }
+
+            game.update(dt, paddleDir);
+
+            if (game.isGameOver() || game.isVictory())
+            {
+                const int wynik = game.getWynik();
+                if (wynik > 0)
+                {
+                    scoreBoard.addScore(wynik);
+                    scoreBoard.saveToFile("wyniki.txt");
+                }
+
+                endScreen.show(game.isVictory(), wynik);
+                currentState = AppState::GameEnd;
+            }
+        }
+        else if (currentState == AppState::GameEnd)
+        {
+            endScreen.update(dt);
+            if (endScreen.isFinished())
+            {
+                currentState = AppState::Scores;
             }
         }
 
@@ -140,6 +180,10 @@ int main()
             menu.draw(window);
         else if (currentState == AppState::Playing)
             game.render(window);
+        else if (currentState == AppState::GameEnd)
+            endScreen.draw(window);
+        else if (currentState == AppState::Scores)
+            scoreBoard.draw(window);
         window.display();
     }
 

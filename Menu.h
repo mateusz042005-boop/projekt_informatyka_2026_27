@@ -4,22 +4,22 @@
 #include <SFML/Graphics.hpp>
 #include <vector>
 
-#define MAX_LICZBA_POZIOMOW 4
-
 class Menu
 {
 private:
-    sf::Font font;
-    std::vector<sf::Text> menu;
-    int selectedItem = 0;
+    sf::Font m_font;
+    std::vector<sf::Text> m_items;
+    int m_selectedItem = 0;
+
+    void aktualizujWyglad();
 
 public:
     Menu(float width, float height);
-    ~Menu() {};
+
     void przesunG();
     void przesunD();
-    int getSelectedItem() { return selectedItem; }
-    void draw(sf::RenderWindow& window);
+    int getSelectedItem() const { return m_selectedItem; }
+    void draw(sf::RenderTarget& target) const;
 };
 
 #endif

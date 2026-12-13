@@ -4,56 +4,24 @@
 #include <SFML/Graphics.hpp>
 #include <array>
 
-class Stone : public sf::RectangleShape {
+class Stone {
 private:
+    sf::RectangleShape m_shape;
     int m_punktyZycia;
     bool m_jestZniszczony;
     static const std::array<sf::Color, 4> m_colorLUT;
 
+    void aktualizujKolor();
+
 public:
-    Stone(sf::Vector2f startPos, sf::Vector2f rozmiar, int L)
-        : m_punktyZycia(L), m_jestZniszczony(false)
-    {
-        this->setPosition(startPos);
-        this->setSize(rozmiar);
-        this->setOutlineThickness(2.f);
-        this->setOutlineColor(sf::Color::Black);
-        aktualizujKolor();
-    }
+    Stone(sf::Vector2f startPos, sf::Vector2f rozmiar, int L);
 
-    void trafienie() {
-        if (m_jestZniszczony) {
-            return;
-        }
-        m_punktyZycia -= 1;
-        aktualizujKolor();
-
-        if (m_punktyZycia <= 0) {
-            m_jestZniszczony = true;
-        }
-    }
-
-    void aktualizujKolor() {
-        if (m_punktyZycia >= 0 && m_punktyZycia < static_cast<int>(m_colorLUT.size())) {
-            this->setFillColor(m_colorLUT[m_punktyZycia]);
-        } else {
-            this->setFillColor(sf::Color::Transparent);
-        }
-    }
-
-    bool isDestroyed() const {
-        return m_jestZniszczony;
-    }
-
-    void draw(sf::RenderTarget& target) const {
-        if (!m_jestZniszczony) {
-            target.draw(*this);
-        }
-    }
-
-    int getHP() const {
-        return m_punktyZycia;
-    }
+    void trafienie();
+    bool isDestroyed() const { return m_jestZniszczony; }
+    int getHP() const { return m_punktyZycia; }
+    sf::Vector2f getPosition() const { return m_shape.getPosition(); }
+    sf::FloatRect getGlobalBounds() const { return m_shape.getGlobalBounds(); }
+    void draw(sf::RenderTarget& target) const;
 };
 
 #endif
