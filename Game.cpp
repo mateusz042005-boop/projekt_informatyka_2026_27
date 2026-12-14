@@ -1,10 +1,11 @@
 #include "Game.h"
 #include <algorithm>
 #include <iostream>
+#include <random>
 
 Game::Game()
     : m_paletka(PADDLE_START_X, PADDLE_START_Y, 100.f, 20.f, PADDLE_SPEED),
-      m_pilka(BALL_START_X, BALL_START_Y, BALL_START_VX, BALL_START_VY, 8.f)
+      m_pilka(BALL_START_X, BALL_START_Y, losujStartoweVx(), BALL_START_VY, 8.f)
 {
     m_pauseOverlay.setSize({WIDTH, HEIGHT});
     m_pauseOverlay.setFillColor(sf::Color(0, 0, 0, 150));
@@ -59,7 +60,7 @@ void Game::aktualizujTekstWyniku() {
 
 void Game::reset() {
     m_paletka.setPosition({PADDLE_START_X, PADDLE_START_Y});
-    m_pilka.reset({BALL_START_X, BALL_START_Y}, {BALL_START_VX, BALL_START_VY});
+    m_pilka.reset({BALL_START_X, BALL_START_Y}, {losujStartoweVx(), BALL_START_VY});
     m_wynik = 0;
     m_odbicia = 0;
     m_isGameOver = false;
@@ -195,4 +196,10 @@ bool Game::loadGame(const std::string& filename) {
     }
     applySnapshot(loadedState);
     return true;
+}
+
+float Game::losujStartoweVx() {
+    static std::mt19937 gen(std::random_device{}());
+    static std::uniform_int_distribution<int> dist(0, 1);
+    return (dist(gen) == 0) ? -BALL_START_VX : BALL_START_VX;
 }

@@ -47,6 +47,7 @@ private:
     void initBlocks();
     void aktualizujTekstWyniku();
     void wycentrujTekst(sf::Text& text, float y) const;
+    static float losujStartoweVx();
 
 public:
     Game();

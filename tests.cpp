@@ -272,6 +272,7 @@ void testGame(TestRunner& tr) {
 
     g.setPaused(true);
     g.reset();
+    tr.sprawdzBlisko(std::fabs(g.getPilka().getVx()), 240.f, 0.01f, "reset() ustawia startowe Vx na +240 lub -240");
     tr.sprawdzWarunek(!g.isPaused(), "reset() wylacza aktywna pauze");
 }
 
