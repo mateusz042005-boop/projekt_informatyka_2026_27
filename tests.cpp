@@ -14,6 +14,7 @@
 #include "Stone.h"
 #include "ScoreBoard.h"
 #include "EndScreen.h"
+#include "Control.h"
 
 class TestRunner {
 private:
@@ -159,13 +160,14 @@ void testGameState(TestRunner& tr) {
     bloki.emplace_back(sf::Vector2f(120.f, 50.f), sf::Vector2f(100.f, 25.f), 1);
     bloki.back().trafienie(); // zniszczony - nie powinien zostac zapisany
 
-    GameState zapis(p, b, bloki);
+    GameState zapis(p, b, bloki, 25);
     tr.sprawdzRowne(zapis.getBlocks().size(), static_cast<std::size_t>(1),
                     "capture() pomija zniszczone bloki");
     tr.sprawdzWarunek(zapis.saveToFile(plikTestowy), "Zapis stanu do pliku");
 
     GameState odczyt;
     tr.sprawdzWarunek(odczyt.loadFromFile(plikTestowy), "Odczyt stanu z pliku");
+    tr.sprawdzRowne(odczyt.getScore(), 25, "Odczytany wynik z pliku");
     tr.sprawdzBlisko(odczyt.getPaddlePosition().x, 320.5f, 0.01f, "Odczytana pozycja paletki X");
     tr.sprawdzBlisko(odczyt.getBallPosition().x, 410.25f, 0.01f, "Odczytana pozycja pilki X");
     tr.sprawdzBlisko(odczyt.getBallVelocity().x, -240.f, 0.01f, "Odczytana predkosc pilki Vx");
@@ -360,6 +362,34 @@ void testEndScreen(TestRunner& tr) {
     tr.sprawdzWarunek(es.isFinished(), "skip() natychmiast konczy wyswietlanie ekranu");
 }
 
+void testControl(TestRunner& tr) {
+    std::cout << "[Testy: Control]\n";
+    Control c(800.f, 600.f);
+
+    tr.sprawdzWarunek(c.getState() == AppState::Menu, "Stan poczatkowy to Menu");
+
+    c.handleKey(sf::Keyboard::Scancode::S);
+    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 1, "Klawisz S przesuwa menu w dol");
+
+    c.handleKey(sf::Keyboard::Scancode::W);
+    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 0, "Klawisz W przesuwa menu w gore");
+
+    c.handleKey(sf::Keyboard::Scancode::Enter);
+    tr.sprawdzWarunek(c.getState() == AppState::Playing, "Enter na opcji 0 wlacza gre");
+
+    c.handleKey(sf::Keyboard::Scancode::Space);
+    tr.sprawdzWarunek(c.getGame().isPaused(), "Spacja w trakcie gry wlacza pauze");
+
+    c.handleKey(sf::Keyboard::Scancode::Space);
+    tr.sprawdzWarunek(!c.getGame().isPaused(), "Ponowna spacja wznawia gre");
+
+    c.handleKey(sf::Keyboard::Scancode::Escape);
+    tr.sprawdzWarunek(c.getState() == AppState::Menu, "Escape w grze wraca do Menu");
+
+    c.handleKey(sf::Keyboard::Scancode::Escape);
+    tr.sprawdzWarunek(c.getState() == AppState::Exiting, "Escape w Menu ustawia Exiting");
+}
+
 int main(int argc, char* argv[]) {
     TestRunner tr;
 
@@ -372,6 +402,7 @@ int main(int argc, char* argv[]) {
         testMenu(tr);
         testScoreBoard(tr);
         testEndScreen(tr);
+        testControl(tr);
     } else {
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
@@ -383,9 +414,10 @@ int main(int argc, char* argv[]) {
             else if (arg == "menu")         testMenu(tr);
             else if (arg == "scoreboard")   testScoreBoard(tr);
             else if (arg == "endscreen")    testEndScreen(tr);
+            else if (arg == "control")      testControl(tr);
             else {
                 std::cerr << "Nieznany zestaw testow: " << arg
-                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu, scoreboard, endscreen)\n";
+                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu, scoreboard, endscreen, control)\n";
                 return 1;
             }
         }

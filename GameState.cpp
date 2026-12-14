@@ -53,7 +53,7 @@ bool GameState::saveToFile(const std::string& filename) const {
     file << std::left << std::setw(14) << "BLOCKS_COUNT"
          << std::right << std::setw(8) << blocks.size() << "\n\n";
 
-    file << std::right << std::setw(8) << "x" << std::setw(8) << "y" << std::setw(6) << "hp\n";
+    file << std::right << std::setw(8) << "[x]" << std::setw(8) << "[y]" << std::setw(6) << "[hp]\n";
 
     for (const auto& block : blocks) {
         file << std::right
@@ -107,7 +107,7 @@ bool GameState::loadFromFile(const std::string& filename) {
 
     std::string h1, h2, h3;
     if (!(file >> h1 >> h2 >> h3)) {
-        std::cerr << "Blad odczytu naglowka blokow (x y hp)\n";
+        std::cerr << "Blad odczytu naglowka blokow ([x] [y] [hp])\n";
         return false;
     }
 
