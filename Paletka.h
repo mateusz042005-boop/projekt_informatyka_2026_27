@@ -1,28 +1,29 @@
 #ifndef PALETKA_H
 #define PALETKA_H
 
-#include <SFML/Graphics.hpp>
+#include "Types.h"
 
 class Paletka {
 private:
-    sf::RectangleShape m_shape;
+    float m_x;
+    float m_y;
+    float m_szerokosc;
+    float m_wysokosc;
     float m_predkosc;
 
 public:
-    Paletka(float start_x, float start_y, float szer, float wys, float predk);
+    Paletka(float x, float y, float szerokosc, float wysokosc, float predkosc);
 
     void moveLeft(float dt);
     void moveRight(float dt);
-    void clampToBounds(float width);
-    void setPosition(const sf::Vector2f& pos);
-    void draw(sf::RenderTarget& target) const;
+    void clampToBounds(float windowWidth);
+    void setPosition(Vec2 pos);
 
-    float getX() const { return m_shape.getPosition().x; }
-    float getY() const { return m_shape.getPosition().y; }
-    float getSzerokosc() const { return m_shape.getSize().x; }
-    float getWysokosc() const { return m_shape.getSize().y; }
-    sf::Vector2f getPosition() const { return m_shape.getPosition(); }
-    sf::FloatRect getGlobalBounds() const { return m_shape.getGlobalBounds(); }
+    float getX() const { return m_x; }
+    float getY() const { return m_y; }
+    float getSzerokosc() const { return m_szerokosc; }
+    float getWysokosc() const { return m_wysokosc; }
+    Vec2 getPosition() const { return {m_x, m_y}; }
 };
 
 #endif

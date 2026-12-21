@@ -1,82 +1,24 @@
 #include "Control.h"
 #include <iostream>
-#include <optional>
 
-Control::Control(float width, float height)
-    : winW(width),
-      winH(height),
-      menu(width, height),
-      scoreBoard(width, height),
-      endScreen(width, height)
+Control::Control()
 {
     scoreBoard.loadFromFile("wyniki.txt");
 }
 
-void Control::run()
-{
-    sf::RenderWindow window(sf::VideoMode({static_cast<unsigned int>(winW), static_cast<unsigned int>(winH)}), "Arkanoid");
-    window.setFramerateLimit(60);
-    window.setKeyRepeatEnabled(false);
-
-    sf::Clock deltaClock;
-
-    while (window.isOpen())
-    {
-        sf::Time dt = deltaClock.restart();
-
-        while (const std::optional event = window.pollEvent())
-        {
-            if (event->is<sf::Event::Closed>())
-            {
-                window.close();
-            }
-
-            if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
-            {
-                handleKey(keyPressed->scancode);
-            }
-        }
-
-        if (currentState == AppState::Exiting)
-        {
-            window.close();
-            break;
-        }
-
-        int paddleDir = 0;
-        if (currentState == AppState::Playing)
-        {
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Left))
-            {
-                paddleDir -= 1;
-            }
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Scancode::Right))
-            {
-                paddleDir += 1;
-            }
-        }
-
-        update(dt, paddleDir);
-
-        window.clear();
-        draw(window);
-        window.display();
-    }
-}
-
-void Control::handleKey(sf::Keyboard::Scancode scancode)
+void Control::handleAction(InputAction action)
 {
     if (currentState == AppState::Menu)
     {
-        if (scancode == sf::Keyboard::Scancode::Up || scancode == sf::Keyboard::Scancode::W)
+        if (action == InputAction::MenuUp)
         {
             menu.przesunG();
         }
-        else if (scancode == sf::Keyboard::Scancode::Down || scancode == sf::Keyboard::Scancode::S)
+        else if (action == InputAction::MenuDown)
         {
             menu.przesunD();
         }
-        else if (scancode == sf::Keyboard::Scancode::Enter)
+        else if (action == InputAction::Confirm)
         {
             int wybor = menu.getSelectedItem();
             if (wybor == 0)
@@ -106,29 +48,29 @@ void Control::handleKey(sf::Keyboard::Scancode scancode)
                 currentState = AppState::Exiting;
             }
         }
-        else if (scancode == sf::Keyboard::Scancode::Escape)
+        else if (action == InputAction::Back)
         {
             currentState = AppState::Exiting;
         }
     }
     else if (currentState == AppState::GameEnd)
     {
-        if (scancode == sf::Keyboard::Scancode::Enter)
+        if (action == InputAction::Confirm)
         {
             endScreen.skip();
         }
-        else if (scancode == sf::Keyboard::Scancode::Escape)
+        else if (action == InputAction::Back)
         {
             currentState = AppState::Menu;
         }
     }
     else if (currentState == AppState::Playing || currentState == AppState::Scores)
     {
-        if (scancode == sf::Keyboard::Scancode::Escape)
+        if (action == InputAction::Back)
         {
             currentState = AppState::Menu;
         }
-        else if (currentState == AppState::Scores && scancode == sf::Keyboard::Scancode::R)
+        else if (currentState == AppState::Scores && action == InputAction::ResetScores)
         {
             scoreBoard.clear();
             if (scoreBoard.saveToFile("wyniki.txt"))
@@ -140,7 +82,7 @@ void Control::handleKey(sf::Keyboard::Scancode scancode)
                 std::cerr << "Blad podczas resetowania pliku wyniki.txt!" << std::endl;
             }
         }
-        else if (currentState == AppState::Playing && scancode == sf::Keyboard::Scancode::P)
+        else if (currentState == AppState::Playing && action == InputAction::Snapshot)
         {
             snapshot = game.createSnapshot();
             std::cout << "Zapisano stan gry w pamieci!\n"
@@ -151,7 +93,7 @@ void Control::handleKey(sf::Keyboard::Scancode scancode)
                       << snapshot.getBallPosition().y << ")\n"
                       << " Bloki: " << snapshot.getBlocks().size() << std::endl;
         }
-        else if (currentState == AppState::Playing && scancode == sf::Keyboard::Scancode::F5)
+        else if (currentState == AppState::Playing && action == InputAction::SaveGame)
         {
             if (game.saveGame("zapis.txt"))
             {
@@ -162,18 +104,18 @@ void Control::handleKey(sf::Keyboard::Scancode scancode)
                 std::cerr << "Blad zapisu gry do pliku!" << std::endl;
             }
         }
-        else if (currentState == AppState::Playing && scancode == sf::Keyboard::Scancode::Space)
+        else if (currentState == AppState::Playing && action == InputAction::Pause)
         {
             game.togglePause();
         }
     }
 }
 
-void Control::update(sf::Time dt, int paddleDir)
+void Control::update(float dtSec, int paddleDir)
 {
     if (currentState == AppState::Playing)
     {
-        game.update(dt, paddleDir);
+        game.update(dtSec, paddleDir);
 
         if (game.isGameOver() || game.isVictory())
         {
@@ -190,22 +132,10 @@ void Control::update(sf::Time dt, int paddleDir)
     }
     else if (currentState == AppState::GameEnd)
     {
-        endScreen.update(dt);
+        endScreen.update(dtSec);
         if (endScreen.isFinished())
         {
             currentState = AppState::Scores;
         }
     }
-}
-
-void Control::draw(sf::RenderTarget& target) const
-{
-    if (currentState == AppState::Menu)
-        menu.draw(target);
-    else if (currentState == AppState::Playing)
-        game.render(target);
-    else if (currentState == AppState::GameEnd)
-        endScreen.draw(target);
-    else if (currentState == AppState::Scores)
-        scoreBoard.draw(target);
 }

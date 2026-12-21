@@ -1,8 +1,8 @@
-#include "Control.h"
+#include "App.h"
 
 int main()
 {
-    Control control(800.f, 600.f);
-    control.run();
+    App app(800, 600);
+    app.run();
     return 0;
 }

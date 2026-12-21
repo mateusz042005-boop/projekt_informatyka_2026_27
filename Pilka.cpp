@@ -1,72 +1,75 @@
 #include "Pilka.h"
 #include <cmath>
 
-Pilka::Pilka(float startX, float startY, float startVx, float startVy, float r)
-    : m_velocity(startVx, startVy)
+Pilka::Pilka(float x, float y, float vx, float vy, float radius)
+    : m_x(x), m_y(y), m_vx(vx), m_vy(vy), m_radius(radius)
 {
-    m_shape.setRadius(r);
-    m_shape.setOrigin({r, r});
-    m_shape.setPosition({startX, startY});
-    m_shape.setFillColor(sf::Color::White);
 }
 
-void Pilka::move(float dt) {
-    m_shape.move(m_velocity * dt);
+void Pilka::move(float dt)
+{
+    m_x += m_vx * dt;
+    m_y += m_vy * dt;
 }
 
-void Pilka::bounceX() {
-    m_velocity.x = -m_velocity.x;
+void Pilka::bounceX()
+{
+    m_vx = -m_vx;
 }
 
-void Pilka::bounceY() {
-    m_velocity.y = -m_velocity.y;
+void Pilka::bounceY()
+{
+    m_vy = -m_vy;
 }
 
-void Pilka::collideWalls(float width, float height) {
+void Pilka::collideWalls(float width, float height)
+{
     (void)height;
-    sf::Vector2f pos = m_shape.getPosition();
-    const float r = m_shape.getRadius();
 
-    if (pos.x - r <= 0.f) {
-        m_velocity.x = std::abs(m_velocity.x);
-        pos.x = r;
-    } else if (pos.x + r >= width) {
-        m_velocity.x = -std::abs(m_velocity.x);
-        pos.x = width - r;
+    if (m_x - m_radius <= 0.f)
+    {
+        m_x = m_radius;
+        m_vx = std::abs(m_vx);
+    }
+    else if (m_x + m_radius >= width)
+    {
+        m_x = width - m_radius;
+        m_vx = -std::abs(m_vx);
     }
 
-    if (pos.y - r <= 0.f) {
-        m_velocity.y = std::abs(m_velocity.y);
-        pos.y = r;
+    if (m_y - m_radius <= 0.f)
+    {
+        m_y = m_radius;
+        m_vy = std::abs(m_vy);
     }
-
-    m_shape.setPosition(pos);
 }
 
-bool Pilka::collidePaddle(const Paletka& p) {
-    sf::Vector2f pos = m_shape.getPosition();
-    const float r = m_shape.getRadius();
+bool Pilka::collidePaddle(const Paletka& p)
+{
     const float palX = p.getX();
     const float palY = p.getY();
-    const float palW = p.getSzerokosc();
-    const float palH = p.getWysokosc();
+    const float halfW = p.getSzerokosc() / 2.f;
+    const float halfH = p.getWysokosc() / 2.f;
 
-    if (pos.x >= palX - palW / 2.f && pos.x <= palX + palW / 2.f) {
-        if ((pos.y + r) >= (palY - palH / 2.f) && (pos.y - r) < (palY - palH / 2.f)) {
-            m_velocity.y = -std::abs(m_velocity.y);
-            pos.y = (palY - palH / 2.f) - r;
-            m_shape.setPosition(pos);
-            return true;
-        }
+    const bool withinX = (m_x + m_radius >= palX - halfW) && (m_x - m_radius <= palX + halfW);
+    const bool hitsTop = (m_vy > 0.f) &&
+                         (m_y + m_radius >= palY - halfH) &&
+                         (m_y - m_radius <= palY + halfH);
+
+    if (withinX && hitsTop)
+    {
+        m_vy = -std::abs(m_vy);
+        m_y = palY - halfH - m_radius;
+        return true;
     }
+
     return false;
 }
 
-void Pilka::reset(const sf::Vector2f& pos, const sf::Vector2f& vel) {
-    m_shape.setPosition(pos);
-    m_velocity = vel;
-}
-
-void Pilka::draw(sf::RenderTarget& target) const {
-    target.draw(m_shape);
+void Pilka::reset(Vec2 pos, Vec2 vel)
+{
+    m_x = pos.x;
+    m_y = pos.y;
+    m_vx = vel.x;
+    m_vy = vel.y;
 }

@@ -1,42 +1,35 @@
 #ifndef GAME_H
 #define GAME_H
 
-#include <SFML/Graphics.hpp>
-#include <optional>
 #include <string>
 #include <vector>
+#include "GameState.h"
 #include "Paletka.h"
 #include "Pilka.h"
 #include "Stone.h"
-#include "GameState.h"
+#include "Types.h"
 
-class Game
-{
+class Game {
 private:
     static constexpr float WIDTH = 800.f;
     static constexpr float HEIGHT = 600.f;
     static constexpr int ILOSC_KOLUMN = 6;
     static constexpr int ILOSC_WIERSZY = 7;
-    static constexpr float ODSTEP_BLOKOW = 2.f;
+    static constexpr float ODSTEP = 2.f;
+    static constexpr float ROZMIAR_BLOKU_X = (WIDTH - (ILOSC_KOLUMN - 1) * ODSTEP) / ILOSC_KOLUMN;
     static constexpr float ROZMIAR_BLOKU_Y = 25.f;
-    static constexpr float ROZMIAR_BLOKU_X = (WIDTH - (ILOSC_KOLUMN - 1) * ODSTEP_BLOKOW) / ILOSC_KOLUMN;
 
     static constexpr float PADDLE_START_X = 400.f;
     static constexpr float PADDLE_START_Y = 550.f;
     static constexpr float PADDLE_SPEED = 480.f;
     static constexpr float BALL_START_X = 400.f;
-    static constexpr float BALL_START_Y = 350.f;
+    static constexpr float BALL_START_Y = 270.f;
     static constexpr float BALL_START_VX = 240.f;
-    static constexpr float BALL_START_VY = -180.f;
+    static constexpr float BALL_START_VY = 180.f;
 
     Paletka m_paletka;
     Pilka m_pilka;
     std::vector<Stone> m_bloki;
-    sf::Font m_font;
-    std::optional<sf::Text> m_scoreText;
-    sf::RectangleShape m_pauseOverlay;
-    std::optional<sf::Text> m_pauseTitleText;
-    std::optional<sf::Text> m_pauseHintText;
 
     int m_wynik = 0;
     int m_odbicia = 0;
@@ -45,15 +38,13 @@ private:
     bool m_isVictory = false;
 
     void initBlocks();
-    void aktualizujTekstWyniku();
-    void wycentrujTekst(sf::Text& text, float y) const;
     static float losujStartoweVx();
+    static bool intersectRects(const Rect& a, const Rect& b, float& overlapX, float& overlapY);
 
 public:
     Game();
     void reset();
-    void update(sf::Time dt, int paddleDir = 0);
-    void render(sf::RenderTarget& target) const;
+    void update(float dtSec, int paddleDir = 0);
 
     void togglePause();
     void setPaused(bool paused);

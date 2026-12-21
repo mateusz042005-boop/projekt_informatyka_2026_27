@@ -1,4 +1,3 @@
-#include <SFML/System/Time.hpp>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -6,15 +5,17 @@
 #include <string>
 #include <vector>
 
+#include "Control.h"
+#include "EndScreen.h"
 #include "Game.h"
 #include "GameState.h"
+#include "Input.h"
 #include "Menu.h"
 #include "Paletka.h"
 #include "Pilka.h"
-#include "Stone.h"
 #include "ScoreBoard.h"
-#include "EndScreen.h"
-#include "Control.h"
+#include "Stone.h"
+#include "Types.h"
 
 class TestRunner {
 private:
@@ -69,10 +70,10 @@ void testPaletka(TestRunner& tr) {
     tr.sprawdzBlisko(p.getX(), 400.f, 0.01f, "Pozycja poczatkowa X");
     tr.sprawdzBlisko(p.getY(), 550.f, 0.01f, "Pozycja poczatkowa Y");
 
-    p.moveLeft(0.5f); // -240 px
+    p.moveLeft(0.5f);
     tr.sprawdzBlisko(p.getX(), 160.f, 0.01f, "Ruch w lewo z dt");
 
-    p.moveRight(0.25f); // +120 px
+    p.moveRight(0.25f);
     tr.sprawdzBlisko(p.getX(), 280.f, 0.01f, "Ruch w prawo z dt");
 
     p.setPosition({-50.f, 550.f});
@@ -97,7 +98,6 @@ void testPilka(TestRunner& tr) {
     tr.sprawdzBlisko(b.getVx(), -200.f, 0.01f, "Odbicie bounceX");
     tr.sprawdzBlisko(b.getVy(), 100.f, 0.01f, "Odbicie bounceY");
 
-    // Kolizje ze scianami
     b.reset({2.f, 300.f}, {-200.f, 100.f});
     b.collideWalls(800.f, 600.f);
     tr.sprawdzBlisko(b.getX(), 8.f, 0.01f, "Korekta pozycji przy lewej scianie");
@@ -113,7 +113,6 @@ void testPilka(TestRunner& tr) {
     tr.sprawdzBlisko(b.getY(), 8.f, 0.01f, "Korekta pozycji przy suficie");
     tr.sprawdzWarunek(b.getVy() > 0.f, "Odbicie od sufitu (vy > 0)");
 
-    // Kolizja z paletka (trafienie i pudlo)
     Paletka p(400.f, 550.f, 100.f, 20.f, 480.f);
     b.reset({400.f, 535.f}, {100.f, 200.f});
     tr.sprawdzWarunek(b.collidePaddle(p), "Wykrycie trafienia w paletke");
@@ -156,9 +155,9 @@ void testGameState(TestRunner& tr) {
     Pilka b(410.25f, 290.75f, -240.f, -180.f, 8.f);
 
     std::vector<Stone> bloki;
-    bloki.emplace_back(sf::Vector2f(10.f, 50.f), sf::Vector2f(100.f, 25.f), 3);
-    bloki.emplace_back(sf::Vector2f(120.f, 50.f), sf::Vector2f(100.f, 25.f), 1);
-    bloki.back().trafienie(); // zniszczony - nie powinien zostac zapisany
+    bloki.emplace_back(Vec2{10.f, 50.f}, Vec2{100.f, 25.f}, 3);
+    bloki.emplace_back(Vec2{120.f, 50.f}, Vec2{100.f, 25.f}, 1);
+    bloki.back().trafienie();
 
     GameState zapis(p, b, bloki, 25);
     tr.sprawdzRowne(zapis.getBlocks().size(), static_cast<std::size_t>(1),
@@ -167,13 +166,12 @@ void testGameState(TestRunner& tr) {
 
     GameState odczyt;
     tr.sprawdzWarunek(odczyt.loadFromFile(plikTestowy), "Odczyt stanu z pliku");
-    tr.sprawdzRowne(odczyt.getScore(), 25, "Odczytany wynik z pliku");
     tr.sprawdzBlisko(odczyt.getPaddlePosition().x, 320.5f, 0.01f, "Odczytana pozycja paletki X");
     tr.sprawdzBlisko(odczyt.getBallPosition().x, 410.25f, 0.01f, "Odczytana pozycja pilki X");
     tr.sprawdzBlisko(odczyt.getBallVelocity().x, -240.f, 0.01f, "Odczytana predkosc pilki Vx");
+    tr.sprawdzRowne(odczyt.getScore(), 25, "Odczytany wynik z pliku");
     tr.sprawdzRowne(odczyt.getBlocks().size(), static_cast<std::size_t>(1), "Odczytana liczba blokow");
 
-    // Test zastosowania stanu (apply)
     Paletka p2(0.f, 0.f, 100.f, 20.f, 480.f);
     Pilka b2(0.f, 0.f, 0.f, 0.f, 8.f);
     std::vector<Stone> bloki2;
@@ -182,7 +180,6 @@ void testGameState(TestRunner& tr) {
     tr.sprawdzBlisko(b2.getVy(), -180.f, 0.01f, "apply() ustawia predkosc pilki");
     tr.sprawdzRowne(bloki2.size(), static_cast<std::size_t>(1), "apply() odtwarza bloki");
 
-    // Test negatywny: uszkodzony plik nie niszczy poprawnego stanu obiektu
     {
         std::ofstream bad(plikUszkodzony);
         bad << "PADDLE 100 200\nUSZKODZONY_FORMAT\n";
@@ -205,80 +202,78 @@ void testGame(TestRunner& tr) {
     tr.sprawdzWarunek(!g.isGameOver(), "Gra nie jest przegrana na starcie");
     tr.sprawdzWarunek(!g.isVictory(), "Gra nie jest wygrana na starcie");
 
-    // Sterowanie paletka bez klawiatury i okna
-    g.update(sf::seconds(0.05f), -1);
+    g.update(0.05f, -1);
     tr.sprawdzBlisko(g.getPaletka().getX(), 376.f, 0.01f, "Game::update() przesuwa paletke w lewo");
 
-    g.update(sf::seconds(0.05f), 1);
+    g.update(0.05f, 1);
     tr.sprawdzBlisko(g.getPaletka().getX(), 400.f, 0.01f, "Game::update() przesuwa paletke w prawo");
 
-    // Scenariusz zbicia ostatniego bloku i wygranej
     Paletka p(400.f, 550.f, 100.f, 20.f, 480.f);
     Pilka bHit(150.f, 132.f, 0.f, -200.f, 8.f);
     std::vector<Stone> jedenBlok;
-    jedenBlok.emplace_back(sf::Vector2f(100.f, 100.f), sf::Vector2f(131.67f, 25.f), 1);
+    jedenBlok.emplace_back(Vec2{100.f, 100.f}, Vec2{131.67f, 25.f}, 1);
 
     g.applySnapshot(GameState(p, bHit, jedenBlok));
-    g.update(sf::seconds(0.05f), 0);
+    g.update(0.05f, 0);
     tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(0), "Zniszczony blok znika z wektora");
     tr.sprawdzWarunek(g.getPilka().getVy() > 0.f, "Pilka odbija sie po trafieniu bloku");
     tr.sprawdzWarunek(g.isVictory(), "Wykrycie wygranej po zbiciu wszystkich blokow");
 
-    // Scenariusz przegranej (pilka spada ponizej dolnej krawedzi)
     Pilka bMiss(400.f, 605.f, 0.f, 200.f, 8.f);
     g.applySnapshot(GameState(p, bMiss, jedenBlok));
-    g.update(sf::seconds(0.05f), 0);
+    g.update(0.05f, 0);
     tr.sprawdzWarunek(g.isGameOver(), "Wykrycie przegranej po wypadnieciu pilki");
 
-    // Punktacja: niebieski (+3) -> zolty (+2) -> czerwony (+1) = 6 pkt
     std::vector<Stone> niebieskiBlok;
-    niebieskiBlok.emplace_back(sf::Vector2f(100.f, 100.f), sf::Vector2f(131.67f, 25.f), 3);
+    niebieskiBlok.emplace_back(Vec2{100.f, 100.f}, Vec2{131.67f, 25.f}, 3);
 
     g.applySnapshot(GameState(p, bHit, niebieskiBlok, 0));
-    g.update(sf::seconds(0.05f), 0); // trafienie niebieskiego (HP 3 -> 2)
+    g.update(0.05f, 0);
     tr.sprawdzRowne(g.getWynik(), 3, "Trafienie niebieskiego bloku daje +3 pkt");
 
-    // Ponowne trafienie tego samego bloku (teraz zoltego, HP 2 -> 1)
     g.applySnapshot(GameState(p, bHit, g.getBloki(), g.getWynik()));
-    g.update(sf::seconds(0.05f), 0);
+    g.update(0.05f, 0);
     tr.sprawdzRowne(g.getWynik(), 5, "Trafienie zoltego bloku daje +2 pkt (razem 5)");
 
-    // Ponowne trafienie (teraz czerwonego, HP 1 -> 0)
     g.applySnapshot(GameState(p, bHit, g.getBloki(), g.getWynik()));
-    g.update(sf::seconds(0.05f), 0);
+    g.update(0.05f, 0);
     tr.sprawdzRowne(g.getWynik(), 6, "Trafienie czerwonego bloku daje +1 pkt (razem 6)");
 
-    // Reset rozgrywki
     g.reset();
     tr.sprawdzWarunek(!g.isGameOver() && !g.isVictory(), "reset() zeruje flagi konca gry");
     tr.sprawdzRowne(g.getBloki().size(), static_cast<std::size_t>(42), "reset() odbudowuje 42 bloki");
     tr.sprawdzRowne(g.getOdbicia(), 0, "reset() zeruje licznik odbic");
+    tr.sprawdzBlisko(std::fabs(g.getPilka().getVx()), 240.f, 0.01f,
+                     "reset() ustawia startowe Vx na +240 lub -240");
 
     // Pauza zamraza ruch paletki i pilki
     tr.sprawdzWarunek(!g.isPaused(), "Gra nie jest zapauzowana po resecie");
+    const float startPalX = g.getPaletka().getX();
+    const float startPilX = g.getPilka().getX();
+    const float startPilY = g.getPilka().getY();
+
     g.togglePause();
     tr.sprawdzWarunek(g.isPaused(), "togglePause() wlacza pauze");
 
-    g.update(sf::seconds(0.05f), 1);
-    tr.sprawdzBlisko(g.getPaletka().getX(), 400.f, 0.01f, "Paletka nie rusza sie podczas pauzy");
-    tr.sprawdzBlisko(g.getPilka().getX(), 400.f, 0.01f, "Pilka nie rusza sie w osi X podczas pauzy");
-    tr.sprawdzBlisko(g.getPilka().getY(), 350.f, 0.01f, "Pilka nie rusza sie w osi Y podczas pauzy");
+    g.update(0.05f, 1);
+    tr.sprawdzBlisko(g.getPaletka().getX(), startPalX, 0.01f, "Paletka nie rusza sie podczas pauzy");
+    tr.sprawdzBlisko(g.getPilka().getX(), startPilX, 0.01f, "Pilka nie rusza sie w osi X podczas pauzy");
+    tr.sprawdzBlisko(g.getPilka().getY(), startPilY, 0.01f, "Pilka nie rusza sie w osi Y podczas pauzy");
 
     g.togglePause();
     tr.sprawdzWarunek(!g.isPaused(), "Ponowne togglePause() wznawia gre");
 
-    g.update(sf::seconds(0.05f), 1);
+    g.update(0.05f, 1);
     tr.sprawdzBlisko(g.getPaletka().getX(), 424.f, 0.01f, "Po wznowieniu paletka ponownie reaguje na ruch");
 
     g.setPaused(true);
     g.reset();
-    tr.sprawdzBlisko(std::fabs(g.getPilka().getVx()), 240.f, 0.01f, "reset() ustawia startowe Vx na +240 lub -240");
     tr.sprawdzWarunek(!g.isPaused(), "reset() wylacza aktywna pauze");
 }
 
 void testMenu(TestRunner& tr) {
     std::cout << "[Testy: Menu]\n";
-    Menu m(800.f, 600.f);
+    Menu m;
 
     tr.sprawdzRowne(m.getSelectedItem(), 0, "Domyslnie zaznaczona opcja 0");
     m.przesunD();
@@ -294,12 +289,12 @@ void testMenu(TestRunner& tr) {
 void testScoreBoard(TestRunner& tr) {
     std::cout << "[Testy: ScoreBoard]\n";
     const std::string plik = "test_wyniki.txt";
-    ScoreBoard sb(800.f, 600.f);
+    ScoreBoard sb;
 
     sb.addScore(10, "2026-12-10", "12:30");
     sb.addScore(50, "2026-12-11", "18:45");
-    sb.addScore(30); // automatyczna biezaca data i godzina
-    sb.addScore(-5, "2026-12-12", "09:00"); // ujemny powinien zostac zignorowany
+    sb.addScore(30);
+    sb.addScore(-5, "2026-12-12", "09:00");
 
     tr.sprawdzRowne(sb.getScores().size(), static_cast<std::size_t>(3), "Liczba zapisanych wynikow");
     tr.sprawdzRowne(sb.getScores()[0].points, 50, "Najwyzszy wynik na 1. miejscu");
@@ -314,26 +309,24 @@ void testScoreBoard(TestRunner& tr) {
 
     tr.sprawdzWarunek(sb.saveToFile(plik), "Zapis wynikow z datami i godzinami do pliku");
 
-    ScoreBoard sb2(800.f, 600.f);
+    ScoreBoard sb2;
     tr.sprawdzWarunek(sb2.loadFromFile(plik), "Odczyt wynikow z datami i godzinami z pliku");
     tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(3), "Liczba odczytanych wynikow");
     tr.sprawdzRowne(sb2.getScores()[0].points, 50, "Odczytany najlepszy wynik == 50");
     tr.sprawdzRowne(sb2.getScores()[0].date, std::string("2026-12-11"), "Odczytana data najlepszego wyniku");
     tr.sprawdzRowne(sb2.getScores()[0].time, std::string("18:45"), "Odczytana godzina najlepszego wyniku");
 
-    // Test limitu 10 wynikow
     for (int i = 1; i <= 15; ++i) {
         sb2.addScore(i * 10, "2026-12-13", "20:00");
     }
     tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(10), "Limit maksymalnie 10 wynikow");
     tr.sprawdzRowne(sb2.getScores()[0].points, 150, "Najwyzszy wynik po przekroczeniu limitu == 150");
 
-    // Test resetu calej tabeli
     sb2.clear();
     tr.sprawdzRowne(sb2.getScores().size(), static_cast<std::size_t>(0), "clear() czysci tabele w pamieci");
     tr.sprawdzWarunek(sb2.saveToFile(plik), "Zapis pustej tabeli po resecie");
 
-    ScoreBoard sb3(800.f, 600.f);
+    ScoreBoard sb3;
     sb3.addScore(99, "2026-01-01", "10:00");
     tr.sprawdzWarunek(sb3.loadFromFile(plik), "Odczyt pustego pliku po resecie");
     tr.sprawdzRowne(sb3.getScores().size(), static_cast<std::size_t>(0), "Po wczytaniu pustego pliku tabela jest pusta");
@@ -343,16 +336,17 @@ void testScoreBoard(TestRunner& tr) {
 
 void testEndScreen(TestRunner& tr) {
     std::cout << "[Testy: EndScreen]\n";
-    EndScreen es(800.f, 600.f, 2.0f);
+    EndScreen es(2.0f);
 
     es.show(true, 42);
     tr.sprawdzWarunek(es.isVictory(), "show(true) ustawia stan wygranej");
+    tr.sprawdzRowne(es.getScore(), 42, "show() zapamietuje wynik");
     tr.sprawdzWarunek(!es.isFinished(), "Ekran aktywny zaraz po show()");
 
-    es.update(sf::seconds(1.0f));
+    es.update(1.0f);
     tr.sprawdzWarunek(!es.isFinished(), "Ekran nadal aktywny po 1.0s (< 2.0s)");
 
-    es.update(sf::seconds(1.1f));
+    es.update(1.1f);
     tr.sprawdzWarunek(es.isFinished(), "Ekran konczy sie automatycznie po uplywie czasu");
 
     es.show(false, 10);
@@ -365,30 +359,49 @@ void testEndScreen(TestRunner& tr) {
 
 void testControl(TestRunner& tr) {
     std::cout << "[Testy: Control]\n";
-    Control c(800.f, 600.f);
+    Control c;
 
     tr.sprawdzWarunek(c.getState() == AppState::Menu, "Stan poczatkowy to Menu");
 
-    c.handleKey(sf::Keyboard::Scancode::S);
-    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 1, "Klawisz S przesuwa menu w dol");
+    c.handleAction(InputAction::MenuDown);
+    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 1, "MenuDown przesuwa menu w dol");
 
-    c.handleKey(sf::Keyboard::Scancode::W);
-    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 0, "Klawisz W przesuwa menu w gore");
+    c.handleAction(InputAction::MenuUp);
+    tr.sprawdzRowne(c.getMenu().getSelectedItem(), 0, "MenuUp przesuwa menu w gore");
 
-    c.handleKey(sf::Keyboard::Scancode::Enter);
-    tr.sprawdzWarunek(c.getState() == AppState::Playing, "Enter na opcji 0 wlacza gre");
+    c.handleAction(InputAction::Confirm);
+    tr.sprawdzWarunek(c.getState() == AppState::Playing, "Confirm na opcji 0 wlacza gre");
 
-    c.handleKey(sf::Keyboard::Scancode::Space);
-    tr.sprawdzWarunek(c.getGame().isPaused(), "Spacja w trakcie gry wlacza pauze");
+    c.handleAction(InputAction::Pause);
+    tr.sprawdzWarunek(c.getGame().isPaused(), "Pause w trakcie gry wlacza pauze");
 
-    c.handleKey(sf::Keyboard::Scancode::Space);
-    tr.sprawdzWarunek(!c.getGame().isPaused(), "Ponowna spacja wznawia gre");
+    c.handleAction(InputAction::Pause);
+    tr.sprawdzWarunek(!c.getGame().isPaused(), "Ponowne Pause wznawia gre");
 
-    c.handleKey(sf::Keyboard::Scancode::Escape);
-    tr.sprawdzWarunek(c.getState() == AppState::Menu, "Escape w grze wraca do Menu");
+    c.handleAction(InputAction::Back);
+    tr.sprawdzWarunek(c.getState() == AppState::Menu, "Back w grze wraca do Menu");
 
-    c.handleKey(sf::Keyboard::Scancode::Escape);
-    tr.sprawdzWarunek(c.getState() == AppState::Exiting, "Escape w Menu ustawia Exiting");
+    c.handleAction(InputAction::Back);
+    tr.sprawdzWarunek(c.getState() == AppState::Exiting, "Back w Menu ustawia Exiting");
+}
+
+void testInput(TestRunner& tr) {
+    std::cout << "[Testy: Input]\n";
+    Input in;
+
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::W) == InputAction::MenuUp, "W -> MenuUp");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::S) == InputAction::MenuDown, "S -> MenuDown");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::Enter) == InputAction::Confirm, "Enter -> Confirm");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::Escape) == InputAction::Back, "Escape -> Back");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::Space) == InputAction::Pause, "Space -> Pause");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::F5) == InputAction::SaveGame, "F5 -> SaveGame");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::R) == InputAction::ResetScores, "R -> ResetScores");
+    tr.sprawdzWarunek(in.mapScancode(sf::Keyboard::Scancode::Z) == InputAction::None, "Nieprzypisany klawisz -> None");
+
+    tr.sprawdzRowne(in.computePaddleDirection(false, false), 0, "Brak klawiszy -> 0");
+    tr.sprawdzRowne(in.computePaddleDirection(true, false), -1, "Tylko lewo -> -1");
+    tr.sprawdzRowne(in.computePaddleDirection(false, true), 1, "Tylko prawo -> +1");
+    tr.sprawdzRowne(in.computePaddleDirection(true, true), 0, "Lewo i prawo naraz -> 0");
 }
 
 int main(int argc, char* argv[]) {
@@ -404,6 +417,7 @@ int main(int argc, char* argv[]) {
         testScoreBoard(tr);
         testEndScreen(tr);
         testControl(tr);
+        testInput(tr);
     } else {
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
@@ -416,9 +430,10 @@ int main(int argc, char* argv[]) {
             else if (arg == "scoreboard")   testScoreBoard(tr);
             else if (arg == "endscreen")    testEndScreen(tr);
             else if (arg == "control")      testControl(tr);
+            else if (arg == "input")        testInput(tr);
             else {
                 std::cerr << "Nieznany zestaw testow: " << arg
-                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu, scoreboard, endscreen, control)\n";
+                          << " (dostepne: paletka, pilka, stone, gamestate, game, menu, scoreboard, endscreen, control, input)\n";
                 return 1;
             }
         }
